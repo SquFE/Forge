@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "games": 128,
+  "seed": 20261128,
+  "opening": [
+    [
+      5,
+      6,
+      1
+    ],
+    [
+      6,
+      5,
+      1
+    ],
+    [
+      5,
+      5,
+      2
+    ],
+    [
+      6,
+      6,
+      2
+    ]
+  ],
+  "size": 12,
+  "rule": "freestyle >=5",
+  "firstPlayer": 1,
+  "engine": "dayanzaiHappy/DaFeiYuGomo",
+  "commit": "c83382c9a395540c24a3b09fce301ba853d50cd0",
+  "leafSha256": "8abc4322c38cfb059b820b3eaac35730ba96c7a61b46ca8fda7b673218270da7",
+  "profile": {
+    "depth": 2,
+    "nodes": 6000,
+    "widthRoot": 10,
+    "widthInner": 6,
+    "qDepth": 3,
+    "vcfDepth": 3,
+    "multiPV": 6,
+    "noise": 700,
+    "bias": 0
+  },
+  "earlyNoise": 700,
+  "earlyPlies": 8,
+  "lateNoise": 100,
+  "rootPolicy": null
+}

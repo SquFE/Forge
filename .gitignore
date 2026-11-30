@@ -1,0 +1,7 @@
+.venv/
+.venv-*/
+exports/*.zip
+__pycache__/
+teacher/build/
+data/.selfplay-*/
+.DS_Store

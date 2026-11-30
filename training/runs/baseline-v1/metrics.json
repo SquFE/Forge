@@ -1,0 +1,22 @@
+{
+  "gamma": 0.99,
+  "seed": 42,
+  "best_epoch": 20,
+  "vcf_limit_plies": 5,
+  "train": {
+    "positions": 10529,
+    "proofs": 182,
+    "corrections": 0,
+    "mse": 0.14895318448543549,
+    "zero_mse": 0.17910657823085785,
+    "decisive_game_mse": 0.4315793216228485
+  },
+  "valid": {
+    "positions": 1587,
+    "proofs": 38,
+    "corrections": 0,
+    "mse": 0.15770769119262695,
+    "zero_mse": 0.19301913678646088,
+    "decisive_game_mse": 0.4686914086341858
+  }
+}

@@ -1,0 +1,74 @@
+# 12×12 五子棋项目
+
+## Python 基线
+
+训练与对弈需要 Python 3.10+、NumPy。已有环境可直接运行下面的命令；首次建立独立环境可用 `python3.11 -m venv .venv-baseline`，激活后运行 `python -m pip install numpy`。
+
+```sh
+python training/train.py --data data/pilot-v1 --out training/runs/baseline-v1
+python training/test_baseline.py
+python training/play.py --depth 2 --width 8
+```
+
+对弈程序从标准输入读取课程协议。可输入 `START 1`、`TURN`、`END 0`（各占一行）试走。主搜索使用限宽 Alpha-Beta，叶子遇到必须挡五的局面会继续算。已证杀按手数计分。Python 版本供本地实验，尚未实现 OJ 的整局时钟。
+
+第一版采用 30 个行棋方视角的棋形及位置特征和 32、16 宽的隐藏层。Python 根据五格窗口和实际成活四的延伸点识别棋形，同一条线上的四不会把其子集重复记成三。特征与上游教师同维，具体计数及权重独立。模型用 Adam 拟合折扣终局值；当前方有五手内 VCF 证明时使用证明手数生成目标。标签文件保留原结果、VCF 首着（0 起始行优先）、证明手数和训练目标。无证明时两个 VCF 字段为 null。训练和验证分别生成，按验证 MSE 选轮次。
+
+`training/runs/baseline-v1/` 下有训练好的 `value.npz`、指标和逐局面标签。Kaggle 可将 `exports/python-baseline-v1.zip` 解压到工作目录，从解压根目录执行上述命令；也可以将解压目录作为只读 Dataset，训练时指定 `--out /kaggle/working/baseline-v1`。
+
+本地维护代码与数据，Kaggle 用于后续价值函数训练。第一批数据的版本是 `pilot-v1`。
+
+| 路径 | 用途 |
+| --- | --- |
+| `teacher/upstream/` | 固定版本的第三方陪练、叶子模型及原始 LICENSE。 |
+| `teacher/build.mjs` | 用 Node 自带的 TypeScript 转换器构建可在命令行调用的 12×12 引擎。产物在 `teacher/build/`。 |
+| `scripts/selfplay.mjs` | 从课程规定的中央四子开局起步，按种子生成完整自弈棋谱。 |
+| `scripts/prepare.py` | 独立按自由规则回放，校验落子及终局，生成按整局拆分的训练样本。 |
+| `data/pilot-v1/` | 原始棋谱、来源参数、训练集、验证集与统计。 |
+| `training/` | Kaggle 数据读取入口，后续在此开发价值函数。 |
+| `submission/` | 预留给自主实现的 C++17 搜索、推理及权重导出后的单文件。 |
+| `exports/pilot-v1.zip` | 可直接上传 Kaggle 的数据包，含读取示例、参数和原始棋谱。 |
+
+## 复现与扩充
+
+在本目录运行。已用 Node 24.22.3 和 Python 3.9.6 验证，生成与校验只用标准库。首次创建 Python 环境可用 `python3 -m venv .venv`。
+
+```sh
+node teacher/build.mjs
+node scripts/selfplay.mjs data/pilot-replay 128 20261128
+.venv/bin/python scripts/prepare.py data/pilot-replay
+```
+
+同一批次使用相同版本、参数、种子。扩充时换一个输出目录和不重叠的种子区间，如 `node scripts/selfplay.mjs data/pilot-v2 256 20262000`。多批合训时应合并原始棋谱，统一去重并重新切分。
+
+## 陪练与标签
+
+老师来自 [DaFeiYuGomo 固定版本](https://github.com/dayanzaiHappy/DaFeiYuGomo/tree/c83382c9a395540c24a3b09fce301ba853d50cd0)。在构建副本内调整棋盘宽度、有效直线数、中心位置与位置分；校验 144 格、54 条有效直线、320 个五格窗口。叶子网输入是棋形特征，使用上游已校验哈希的 leaf-v1 权重。根节点采用引擎内置排序，关闭 15×15 ONNX 策略先验。复用内容与许可证保存在 teacher 下。
+
+本批次为上述引擎的 12×12 自弈数据。KataGomo 可作为后续独立来源，本批没有导入其原始训练集。双方使用 easy 档（主搜索深度 2，含战术搜索），前八手增加多样性，具体参数见 source.json。棋力尚未针对课程排行榜标定。样本的 z 来自该盘实际胜负，代表这对陪练的对局结果。
+
+`games.jsonl` 每行一盘；初始盘见 source.json，第一手黑走。`moves` 以零起始的 `12 * 行 + 列` 编码，`winner` 为 0 和、1 黑、2 白。`train.jsonl.gz` 与 `valid.jsonl.gz` 每行是落子前局面：
+
+| 字段 | 编码 |
+| --- | --- |
+| game_id, ply | 棋局编号、本局自初始局面起已落的手数 |
+| board | 144 字符，逐行排列；0 空、1 黑、2 白 |
+| side, move | 当前行棋方与本手实际落点 |
+| z | 当前行棋方最终胜 +1、和 0、负 −1 |
+
+完整重复棋谱只保留一盘。固定随机种子 42 按整局划分约 85%/15%；验证时去掉与训练集棋盘及行棋方完全相同的局面。数据未经旋转或镜像增强。相似局面仍然可能存在。和棋通常有更多手，逐行采样会放大长局的影响。
+
+## Kaggle 使用
+
+上传 exports/pilot-v1.zip 作为 Dataset 并挂载到 Notebook。解压后的目录中有 train.jsonl.gz、valid.jsonl.gz 和 read_positions.py。以下在仅挂载本批数据时可直接使用：
+
+```python
+from pathlib import Path
+import sys
+batch = next(Path("/kaggle/input").rglob("train.jsonl.gz")).parent
+sys.path.insert(0, str(batch))
+from read_positions import positions
+board, side, z = next(positions(batch, "train"))
+```
+
+board 是分行的 12×12 整数列表，side 使用绝对颜色。将棋盘转为“己方/对方”输入时保留 z 的符号。训练后的权重另行导出至 C++，再用相同局面检查 Python 与 C++ 的前向结果。
