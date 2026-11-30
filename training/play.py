@@ -109,11 +109,17 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--weights", default=ROOT/"training/runs/baseline-v1/value.npz")
     parser.add_argument("--depth", type=int, default=2)
+    parser.add_argument("--opening", type=int, nargs="*", default=[], help="Opening book moves after the four initial stones")
     parser.add_argument("--match-cache", help="Fresh per-run SQLite file for the match harness")
     parser.add_argument("--width", type=int, default=16)
     args = parser.parse_args()
     if min(args.depth, args.width) < 1:
         parser.error("depth and width must be positive")
+    initial = list(OPENING)
+    for ply, cell in enumerate(args.opening):
+        if not 0 <= cell < 144 or ((initial[0] | initial[1]) >> cell) & 1:
+            parser.error("illegal opening move")
+        initial[ply % 2] |= 1 << cell
     with np.load(args.weights) as archive:
         weights = [archive[f"arr_{i}"] for i in range(6)]
     cache = sqlite3.connect(args.match_cache) if args.match_cache else None
@@ -123,7 +129,7 @@ def main():
         cmd, *fields = line.split()
         if cmd == "START":
             side = int(fields[0])
-            stones = list(OPENING)
+            stones = initial.copy()
             print("OK", flush=True)
         elif cmd == "PLACE":
             row, col = map(int, fields)
