@@ -5,6 +5,7 @@ import numpy as np
 from board import decode, OPENING, threats, vcf
 from features import features, line_shapes
 from train import ROOT
+from play import candidates, line_moves
 
 
 def mask(*cells):
@@ -12,6 +13,18 @@ def mask(*cells):
 
 
 class BaselineTests(unittest.TestCase):
+    def test_cross_outranks_plain_open_four(self):
+        # Both ends of the horizontal three create an open four; only cell 77
+        # also makes a vertical open three. Check attack and preventive defense.
+        stones = mask(74,75,76,53,65)
+        self.assertEqual(candidates(stones, 0, 1), [mask(77)])
+        self.assertEqual(candidates(0, stones, 1), [mask(77)])
+        self.assertEqual(candidates(stones, mask(0,1,2,3), 16), [mask(4)])
+
+    def test_overlapping_windows_share_reply(self):
+        # Playing cell 3 makes a four, blocked on the left by the board edge.
+        ranks = {i: replies for i, _, replies, _ in line_moves("1110000")}
+        self.assertEqual(ranks[3], 1)
     def test_broken_four_and_counterwin(self):
         self.assertEqual(threats(mask(0,1,3,4), 0)[0], mask(2))
         self.assertEqual(vcf(mask(26,27,28), mask(0,1,2,3)), (0,0))

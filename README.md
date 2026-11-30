@@ -2,6 +2,20 @@
 
 ## Python 基线
 
+当前选手支持固定主搜深度 2、4、6，候选宽度默认 16。运行 `python training/play.py --depth 4 --width 16` 可启动四层版本；改为 2 或 6 即可切换。战术强制应手仍可超过主搜深度。
+
+以下命令从项目根目录复现三组对 hard 的比赛，需要可执行的 Node 24 和已安装 NumPy 的 Python。结果文件名须尚未存在。
+
+```sh
+node teacher/build.mjs
+mkdir -p matches
+for depth in 2 4 6; do
+  MATCH_DEPTH="$depth" MATCH_WIDTH=16 MATCH_TIMING=1 node scripts/match.mjs python "matches/replay-depth$depth.jsonl" hard
+done
+```
+
+每组 25 个相同种子，各执黑白一次。计时模式为本轮创建临时缓存，重复局面复用同一版本首次搜索的落点和计算耗时。棋谱中的 `turnMs` 按己方手次记录，不包含进程启动、通信或裁判开销。比赛始终下至终局，不按用时判负。
+
 训练与对弈需要 Python 3.10+、NumPy。已有环境可直接运行下面的命令；首次建立独立环境可用 `python3.11 -m venv .venv-baseline`，激活后运行 `python -m pip install numpy`。
 
 ```sh
