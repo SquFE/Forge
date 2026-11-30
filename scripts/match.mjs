@@ -28,7 +28,8 @@ async function game(tier, seed, baseline, opening = []) {
     state ^= state << 5;
     return (state >>> 0) / 4294967296;
   };
-  const playerArgs = ['training/play.py'];
+  const version = process.env.MATCH_VERSION || 'baselineV2';
+  const playerArgs = ['training/play.py','--version',version];
   if (opening.length) playerArgs.push('--opening', ...opening.map(String));
   const width = Number(process.env.MATCH_WIDTH || 8);
   const depth = Number(process.env.MATCH_DEPTH || 4);
@@ -83,7 +84,7 @@ async function game(tier, seed, baseline, opening = []) {
   } finally {
     if (bot.exitCode === null) bot.kill();
   }
-  return {id: tier+'-'+seed+'-'+baseline, tier, seed, baseline, depth, opening,
+  return {id: tier+'-'+seed+'-'+baseline, tier, seed, baseline, version, depth, opening,
           width, winner, moves, turnMs};
 }
 
@@ -122,6 +123,25 @@ function bookOpening(seed) {
 
 for (const tier of tiers) {
   assert(Object.hasOwn(AB_PROFILES, tier), 'Unknown teacher tier: ' + tier);
+  if (process.env.MATCH_WHITE_TEST === '1') {
+    const used = new Set();
+    for (const source of ['data/pilot-v1/games.jsonl','matches/baselineV2-depth4-width8-hard-100-unique.jsonl','matches/v2-depth4-hard-100-unique.jsonl']) {
+      for (const line of readFileSync(source,'utf8').trim().split('\n')) {
+        used.add(canonical(JSON.parse(line).moves.slice(0,4), true));
+      }
+    }
+    for (let seed=901000;records.length<50;seed++) {
+      const opening = bookOpening(seed);
+      const key = canonical(opening,true);
+      if (used.has(key)) continue;
+      used.add(key);
+      const record = await game(tier,seed,2,opening);
+      records.push(record);
+      appendFileSync(output, JSON.stringify(record)+'\n');
+      if (records.length%10===0) console.log(records.length+'/50');
+    }
+    continue;
+  }
   if (process.env.MATCH_UNIQUE === '1') {
     const seen = new Set();
     for (const name of readdirSync('matches').filter(name => name.endsWith('.jsonl'))) {

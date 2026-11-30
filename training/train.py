@@ -39,16 +39,22 @@ def forward(x, params):
     return h1, h2, np.tanh(h2 @ w3 + b3)
 
 
-def fit(train, valid, epochs, seed):
+def fit(train, valid, epochs, seed, initial=None, learning_rate=.001):
     x, y = train[:2]
     rng = np.random.default_rng(seed)
     params = []
-    for inputs, outputs in [(30,32), (32,16), (16,1)]:
-        params.extend([(rng.normal(size=(inputs,outputs))*np.sqrt(2/inputs)).astype("f"),
-                       np.zeros(outputs, "f")])
+    if initial is None:
+        for inputs, outputs in [(30,32), (32,16), (16,1)]:
+            params.extend([(rng.normal(size=(inputs,outputs))*np.sqrt(2/inputs)).astype("f"),
+                           np.zeros(outputs, "f")])
+    else:
+        params = [p.copy() for p in initial]
     first = [np.zeros_like(p) for p in params]
     second = [np.zeros_like(p) for p in params]
     step, best_epoch, best_loss = 0, 0, float("inf")
+    if initial is not None:
+        best = [p.copy() for p in initial]
+        best_loss = float(np.mean((forward(valid[0],initial)[2] - valid[1])**2))
     for epoch in range(1, epochs+1):
         order = rng.permutation(len(x))
         for start in range(0, len(x), 128):
@@ -65,7 +71,7 @@ def fit(train, valid, epochs, seed):
                 m += .1*g
                 v *= .999
                 v += .001*g*g
-                p -= .001*(m/(1-.9**step))/(np.sqrt(v/(1-.999**step))+1e-8)
+                p -= learning_rate*(m/(1-.9**step))/(np.sqrt(v/(1-.999**step))+1e-8)
         loss = float(np.mean((forward(valid[0],params)[2] - valid[1])**2))
         if loss < best_loss:
             best_loss, best_epoch = loss, epoch

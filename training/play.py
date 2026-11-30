@@ -107,7 +107,8 @@ def search(own, rival, side, depth, width, weights, alpha=-MATE, beta=MATE, ply=
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--weights", default=ROOT/"training/runs/baseline-v1/value.npz")
+    parser.add_argument("--weights", help="Explicit weight override for either color")
+    parser.add_argument("--version", choices=("baselineV2","baselineV3"), default="baselineV2")
     parser.add_argument("--depth", type=int, default=4)
     parser.add_argument("--opening", type=int, nargs="*", default=[], help="Opening book moves after the four initial stones")
     parser.add_argument("--match-cache", help="Fresh per-run SQLite file for the match harness")
@@ -120,8 +121,6 @@ def main():
         if not 0 <= cell < 144 or ((initial[0] | initial[1]) >> cell) & 1:
             parser.error("illegal opening move")
         initial[ply % 2] |= 1 << cell
-    with np.load(args.weights) as archive:
-        weights = [archive[f"arr_{i}"] for i in range(6)]
     cache = sqlite3.connect(args.match_cache) if args.match_cache else None
     if cache:
         cache.execute("CREATE TABLE IF NOT EXISTS moves (position TEXT PRIMARY KEY, cell INTEGER, ms REAL)")
@@ -129,6 +128,9 @@ def main():
         cmd, *fields = line.split()
         if cmd == "START":
             side = int(fields[0])
+            path = "baseline-v3/white.npz" if args.version == "baselineV3" and side == 2 else "baseline-v1/value.npz"
+            with np.load(args.weights or ROOT/"training/runs"/path) as archive:
+                weights = [archive[f"arr_{i}"] for i in range(6)]
             stones = initial.copy()
             print("OK", flush=True)
         elif cmd == "PLACE":
