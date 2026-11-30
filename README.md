@@ -2,7 +2,7 @@
 
 ## Python 基线
 
-当前选手支持固定主搜深度 2、4、6，候选宽度默认 16。运行 `python training/play.py --depth 4 --width 16` 可启动四层版本；改为 2 或 6 即可切换。战术强制应手仍可超过主搜深度。
+当前基线的 Git 标签为 `baselineV2`。选手和对弈脚本默认主搜 4 层，候选宽度 8。运行 `python training/play.py` 即可启动。战术强制应手仍可超过主搜深度。
 
 以下命令从项目根目录复现三组对 hard 的比赛，需要可执行的 Node 24 和已安装 NumPy 的 Python。结果文件名须尚未存在。
 
@@ -21,7 +21,7 @@ done
 ```sh
 python training/train.py --data data/pilot-v1 --out training/runs/baseline-v1
 python training/test_baseline.py
-python training/play.py --depth 2 --width 8
+python training/play.py
 ```
 
 对弈程序从标准输入读取课程协议。可输入 `START 1`、`TURN`、`END 0`（各占一行）试走。主搜索使用限宽 Alpha-Beta，叶子遇到必须挡五的局面会继续算。已证杀按手数计分。Python 版本供本地实验，尚未实现 OJ 的整局时钟。

@@ -30,9 +30,9 @@ async function game(tier, seed, baseline, opening = []) {
   };
   const playerArgs = ['training/play.py'];
   if (opening.length) playerArgs.push('--opening', ...opening.map(String));
-  if (process.env.MATCH_WIDTH) playerArgs.push('--width', process.env.MATCH_WIDTH);
-  const depth = Number(process.env.MATCH_DEPTH || 2);
-  playerArgs.push('--depth', String(depth));
+  const width = Number(process.env.MATCH_WIDTH || 8);
+  const depth = Number(process.env.MATCH_DEPTH || 4);
+  playerArgs.push('--depth', String(depth), '--width', String(width));
   if (cacheDir) playerArgs.push('--match-cache', join(cacheDir, 'moves.sqlite'));
   const bot = spawn(python, playerArgs, {stdio: ['pipe','pipe','inherit']});
   const closed = new Promise((resolve, reject) => {
@@ -84,7 +84,7 @@ async function game(tier, seed, baseline, opening = []) {
     if (bot.exitCode === null) bot.kill();
   }
   return {id: tier+'-'+seed+'-'+baseline, tier, seed, baseline, depth, opening,
-          width: Number(process.env.MATCH_WIDTH || 16), winner, moves, turnMs};
+          width, winner, moves, turnMs};
 }
 
 const records = [];

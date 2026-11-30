@@ -108,10 +108,10 @@ def search(own, rival, side, depth, width, weights, alpha=-MATE, beta=MATE, ply=
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--weights", default=ROOT/"training/runs/baseline-v1/value.npz")
-    parser.add_argument("--depth", type=int, default=2)
+    parser.add_argument("--depth", type=int, default=4)
     parser.add_argument("--opening", type=int, nargs="*", default=[], help="Opening book moves after the four initial stones")
     parser.add_argument("--match-cache", help="Fresh per-run SQLite file for the match harness")
-    parser.add_argument("--width", type=int, default=16)
+    parser.add_argument("--width", type=int, default=8)
     args = parser.parse_args()
     if min(args.depth, args.width) < 1:
         parser.error("depth and width must be positive")
