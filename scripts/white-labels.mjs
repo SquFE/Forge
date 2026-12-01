@@ -14,7 +14,9 @@ assert(sources.length);
 const bytes = readFileSync('teacher/upstream/leaf-v1.bin');
 assert.equal('sha256:'+createHash('sha256').update(bytes).digest('hex'), EVAL_CONFIG.hash);
 const model = decodeLeafModel(bytes);
-const options = {...AB_PROFILES.hard, noise:0, leafFactory:c=>createLeafEvaluator(c,model,EVAL_CONFIG)};
+const tier = process.env.LABEL_TIER || 'hard';
+assert(['hard','hint'].includes(tier));
+const options = {...AB_PROFILES[tier], noise:0, leafFactory:c=>createLeafEvaluator(c,model,EVAL_CONFIG)};
 const rows = [], searched = new Set();
 for (const source of sources) {
   for (const line of readFileSync(source,'utf8').trim().split('\n')) {
@@ -31,7 +33,7 @@ for (const source of sources) {
         const result = searchAb(board,side,options);
         if (result.depth || !result.aborted) {
           rows.push([game.seed,key,side,2*result.value-1]);
-          // All root candidates have a full-window score in hard multiPV.
+          // Both teacher profiles use full-window root scores.
           for (const candidate of result.top) {
             board[candidate.move]=side;
             if (!checkWin(board,candidate.move) && ply<139)
@@ -42,6 +44,7 @@ for (const source of sources) {
       }
       board[move]=side;
     }
+    if (searched.size % 100 < 7) console.log(tier, 'roots searched:', searched.size);
   }
 }
 writeFileSync(output,gzipSync(rows.map(r=>JSON.stringify(r)).join('\n')+'\n'));

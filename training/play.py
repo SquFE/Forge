@@ -128,7 +128,7 @@ def main():
         cmd, *fields = line.split()
         if cmd == "START":
             side = int(fields[0])
-            path = "baseline-v3/white.npz" if args.version == "baselineV3" and side == 2 else "baseline-v1/value.npz"
+            path = "baseline-v3/white-hint.npz" if args.version == "baselineV3" and side == 2 else "baseline-v1/value.npz"
             with np.load(args.weights or ROOT/"training/runs"/path) as archive:
                 weights = [archive[f"arr_{i}"] for i in range(6)]
             stones = initial.copy()

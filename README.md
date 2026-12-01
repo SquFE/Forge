@@ -4,12 +4,14 @@
 
 `python training/play.py --version baselineV3` 在执白时使用针对 hard 监督微调的权重，执黑时使用 V2 权重。主搜 4 层、宽度 8。白方网络在搜索的双方节点上都按当前行棋方视角估值。
 
-V3 的监督数据来自已有的两批百局硬档棋谱，每三手抽取一个局面，让 hard 重搜并给各候选子局面标分。标签采用 teacher 的有界搜索分，子局面换边取负。保留五手内 VCF 的折扣标签。按历史开局种子分出验证组，用验证误差选择轮次。复现命令从项目根目录运行：
+V3 白棋依次用 hard 和 hint 两轮监督学习。样本来自已有的两批百局硬档棋谱，每三手抽取一个局面，让教师重搜并给各候选子局面标分。标签采用教师的有界搜索分，子局面换边取负。保留五手内 VCF 的折扣标签。两轮共用验证开局，用验证误差选择轮次。第二轮以第一轮的 white.npz 为起点，输出 white-hint.npz。复现命令从项目根目录运行：
 
 ```sh
 node teacher/build.mjs
 node scripts/white-labels.mjs training/runs/baseline-v3/hard-labels.jsonl.gz matches/baselineV2-depth4-width8-hard-100-unique.jsonl matches/v2-depth4-hard-100-unique.jsonl
 python training/train_white.py
+LABEL_TIER=hint node scripts/white-labels.mjs training/runs/baseline-v3/hint-labels.jsonl.gz matches/baselineV2-depth4-width8-hard-100-unique.jsonl matches/v2-depth4-hard-100-unique.jsonl
+python training/train_white.py --teacher hint
 MATCH_WHITE_TEST=1 MATCH_VERSION=baselineV3 node scripts/match.mjs python matches/replay-v3-white.jsonl hard
 ```
 
