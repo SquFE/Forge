@@ -53,6 +53,10 @@ def prepare(batch):
     unique = []
     for game in records:
         rows = replay(game)
+        if meta.get("tier") == "hint":
+            if game.get("teacherFromPly") != 4 or len(rows) <= 4:
+                raise ValueError("Expected four book plies followed by hint self-play")
+            rows = rows[game["teacherFromPly"]:]
         key = tuple(game["moves"])
         if key not in seen:
             seen.add(key)

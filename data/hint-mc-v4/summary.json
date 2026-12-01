@@ -1,0 +1,23 @@
+{
+  "raw_games": 64,
+  "unique_games": 64,
+  "results": {
+    "1": 42,
+    "2": 12,
+    "0": 10
+  },
+  "raw_positions": 3332,
+  "games_sha256": "889a8a88aebce6f157cb47052c3c26940fd831c83703ff0902ccbaf3d1a19de1",
+  "splits": {
+    "train": {
+      "games": 54,
+      "positions": 2490,
+      "shared_positions_removed": 0
+    },
+    "valid": {
+      "games": 10,
+      "positions": 586,
+      "shared_positions_removed": 0
+    }
+  }
+}

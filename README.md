@@ -2,6 +2,16 @@
 
 ## Python 基线
 
+V4 使用 `python training/play.py --version baselineV4` 启动。黑白共用从随机初始化训练的 30→32→16→1 价值网络。双方 hint 从四手预置开局继续自弈到终局，预置落子不产生样本。实际行棋前局面的标签为行棋方终局胜负乘以 `0.99 ** (剩余手数 - 1)`。搜索阶段仍可使用 VCF。以下命令从项目根目录运行，自弈输出目录须为新目录。
+
+```sh
+node teacher/build.mjs
+node scripts/selfplay.mjs data/hint-mc-v4 64 20261201 matches/baselineV2-depth4-width8-hard-100-unique.jsonl matches/v2-depth4-hard-100-unique.jsonl
+python scripts/prepare.py data/hint-mc-v4
+python training/train.py --hint-mc --data data/hint-mc-v4 --out training/runs/baseline-v4
+MATCH_WHITE_TEST=1 MATCH_VERSION=baselineV4 node scripts/match.mjs python matches/replay-v4-white.jsonl hard
+```
+
 `python training/play.py --version baselineV3` 在执白时使用针对 hard 监督微调的权重，执黑时使用 V2 权重。主搜 4 层、宽度 8。白方网络在搜索的双方节点上都按当前行棋方视角估值。
 
 V3 白棋依次用 hard 和 hint 两轮监督学习。样本来自已有的两批百局硬档棋谱，每三手抽取一个局面，让教师重搜并给各候选子局面标分。标签采用教师的有界搜索分，子局面换边取负。保留五手内 VCF 的折扣标签。两轮共用验证开局，用验证误差选择轮次。第二轮以第一轮的 white.npz 为起点，输出 white-hint.npz。复现命令从项目根目录运行：

@@ -108,7 +108,7 @@ def search(own, rival, side, depth, width, weights, alpha=-MATE, beta=MATE, ply=
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--weights", help="Explicit weight override for either color")
-    parser.add_argument("--version", choices=("baselineV2","baselineV3"), default="baselineV2")
+    parser.add_argument("--version", choices=("baselineV2","baselineV3","baselineV4"), default="baselineV2")
     parser.add_argument("--depth", type=int, default=4)
     parser.add_argument("--opening", type=int, nargs="*", default=[], help="Opening book moves after the four initial stones")
     parser.add_argument("--match-cache", help="Fresh per-run SQLite file for the match harness")
@@ -129,6 +129,8 @@ def main():
         if cmd == "START":
             side = int(fields[0])
             path = "baseline-v3/white-hint.npz" if args.version == "baselineV3" and side == 2 else "baseline-v1/value.npz"
+            if args.version == "baselineV4":
+                path = "baseline-v4/value.npz"
             with np.load(args.weights or ROOT/"training/runs"/path) as archive:
                 weights = [archive[f"arr_{i}"] for i in range(6)]
             stones = initial.copy()

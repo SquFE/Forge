@@ -1,0 +1,25 @@
+{
+  "gamma": 0.99,
+  "seed": 42,
+  "best_epoch": 15,
+  "vcf_limit_plies": 0,
+  "target": "discounted_terminal_result",
+  "initialization": "random",
+  "source": "hint self-play",
+  "train": {
+    "positions": 2490,
+    "proofs": 0,
+    "corrections": 0,
+    "mse": 0.2369726151227951,
+    "zero_mse": 0.343892902135849,
+    "decisive_game_mse": 0.39559513330459595
+  },
+  "valid": {
+    "positions": 586,
+    "proofs": 0,
+    "corrections": 0,
+    "mse": 0.2471364289522171,
+    "zero_mse": 0.30597278475761414,
+    "decisive_game_mse": 0.4341045320034027
+  }
+}

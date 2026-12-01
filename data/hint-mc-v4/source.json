@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "games": 64,
+  "seed": 20261201,
+  "opening": [
+    [
+      5,
+      6,
+      1
+    ],
+    [
+      6,
+      5,
+      1
+    ],
+    [
+      5,
+      5,
+      2
+    ],
+    [
+      6,
+      6,
+      2
+    ]
+  ],
+  "size": 12,
+  "rule": "freestyle >=5",
+  "firstPlayer": 1,
+  "engine": "dayanzaiHappy/DaFeiYuGomo",
+  "commit": "c83382c9a395540c24a3b09fce301ba853d50cd0",
+  "leafSha256": "8abc4322c38cfb059b820b3eaac35730ba96c7a61b46ca8fda7b673218270da7",
+  "profile": {
+    "depth": 8,
+    "nodes": 600000,
+    "widthRoot": 24,
+    "widthInner": 14,
+    "qDepth": 6,
+    "vcfDepth": 9,
+    "multiPV": 3,
+    "noise": 0,
+    "bias": 0
+  },
+  "earlyNoise": 0,
+  "earlyPlies": 0,
+  "lateNoise": 0,
+  "tier": "hint",
+  "bookSources": [
+    "matches/baselineV2-depth4-width8-hard-100-unique.jsonl",
+    "matches/v2-depth4-hard-100-unique.jsonl"
+  ],
+  "rootPolicy": null
+}
