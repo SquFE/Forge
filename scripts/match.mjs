@@ -123,7 +123,9 @@ function bookOpening(seed) {
 
 for (const tier of tiers) {
   assert(Object.hasOwn(AB_PROFILES, tier), 'Unknown teacher tier: ' + tier);
-  if (process.env.MATCH_WHITE_TEST === '1') {
+  if (process.env.MATCH_WHITE_TEST === '1' || process.env.MATCH_BLACK_TEST === '1') {
+    assert(!(process.env.MATCH_WHITE_TEST === '1' && process.env.MATCH_BLACK_TEST === '1'));
+    const color = process.env.MATCH_BLACK_TEST === '1' ? 1 : 2;
     const used = new Set();
     for (const source of ['data/pilot-v1/games.jsonl','matches/baselineV2-depth4-width8-hard-100-unique.jsonl','matches/v2-depth4-hard-100-unique.jsonl']) {
       for (const line of readFileSync(source,'utf8').trim().split('\n')) {
@@ -135,7 +137,7 @@ for (const tier of tiers) {
       const key = canonical(opening,true);
       if (used.has(key)) continue;
       used.add(key);
-      const record = await game(tier,seed,2,opening);
+      const record = await game(tier,seed,color,opening);
       records.push(record);
       appendFileSync(output, JSON.stringify(record)+'\n');
       if (records.length%10===0) console.log(records.length+'/50');
