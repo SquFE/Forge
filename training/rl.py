@@ -2,66 +2,14 @@
 import argparse
 import json
 import math
-import os
 from pathlib import Path
 import random
-import subprocess
 import tempfile
 import time
 
 import numpy as np
-from train import ROOT, fit, forward
-
-RUNS = ROOT / "training/runs"
-V3 = [RUNS / "baseline-v1/value.npz", RUNS / "baseline-v3/white-hint.npz"]
-
-
-def load(path):
-    with np.load(path) as archive:
-        return [archive[f"arr_{i}"] for i in range(6)]
-
-
-def openings(rng, seen, n):
-    cells = [12*r+c for r in range(3, 9) for c in range(3, 9)
-             if 12*r+c not in (65, 66, 77, 78)]
-    result = []
-    while len(result) < n:
-        moves = rng.sample(cells, 4)
-        # Transpose, 180-degree rotation and their composition preserve the initial colors.
-        keys = []
-        for transpose in (False, True):
-            for rotate in (False, True):
-                seq = [12*(p % 12)+p//12 if transpose else p for p in moves]
-                if rotate:
-                    seq = [143-p for p in seq]
-                keys.append(tuple(sorted(seq[::2])+sorted(seq[1::2])))
-        key = min(keys)
-        if key not in seen:
-            seen.add(key)
-            result.append(moves)
-    return result
-
-
-def play(binary, weightfile, models, games, gamma, depth):
-    with weightfile.open("wb") as out:
-        for net in models:
-            for array in net:
-                np.asarray(array, dtype=np.float32).tofile(out)
-    batch = "".join(" ".join(map(str, (black, white, mode, *opening)))+"\n"
-                    for black, white, mode, opening in games)
-    output = subprocess.run([binary, weightfile, str(gamma), str(depth)], input=batch,
-                            text=True, stdout=subprocess.PIPE, check=True).stdout
-    records, rows = [], []
-    for line in output.splitlines():
-        if line.startswith("end "):
-            records.append((int(line.split()[1]), rows))
-            rows = []
-        else:
-            rows.append(np.fromstring(line, sep=" ", dtype=np.float32))
-    if rows or len(records) != len(games):
-        raise RuntimeError("incomplete self-play batch")
-    return records
-
+from train import fit, forward
+from rl_common import RUNS, V3, build_engine, load, openings, play
 
 def dataset(records, method, gamma):
     xs, ys = [], []
@@ -119,9 +67,7 @@ def main():
     rng = random.Random(args.seed)
     mode = 1 if args.method == "policy" else 2
     with tempfile.TemporaryDirectory() as tmp:
-        exe, weightfile = Path(tmp)/"selfplay", Path(tmp)/"weights.bin"
-        subprocess.run([os.environ.get("CXX", "c++"), "-std=c++17", "-O2",
-                        ROOT/"training/rl_engine.cpp", "-o", exe], check=True)
+        exe, weightfile = build_engine(tmp), Path(tmp)/"weights.bin"
         for iteration in range(1, args.rounds+1):
             checkpoint = out / f"round-{iteration:03d}"
             if iteration <= args.continue_after and not checkpoint.exists():

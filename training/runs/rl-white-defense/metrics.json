@@ -1,0 +1,73 @@
+{
+  "config": {
+    "rounds": 3,
+    "games": 512,
+    "validation": 48,
+    "arena": 120,
+    "test": 192,
+    "epochs": 3,
+    "win_reward": 0.25,
+    "seed": 71043
+  },
+  "gamma": 1,
+  "depth": 4,
+  "width": 8,
+  "learning_rate": 0.0003,
+  "white_initial": "rl-value/round-004/white.npz",
+  "frozen_black": {
+    "0": "rl-policy/round-008/black.npz",
+    "2": "baseline-v1/value.npz",
+    "3": "rl-value/round-004/black.npz"
+  },
+  "baseline_arena_wdl": [
+    16,
+    11,
+    93
+  ],
+  "rounds": [
+    {
+      "round": 1,
+      "best_epoch": 3,
+      "train_positions": 14695,
+      "validation_positions": 1504,
+      "arena_wdl": [
+        15,
+        7,
+        98
+      ]
+    },
+    {
+      "round": 2,
+      "best_epoch": 3,
+      "train_positions": 16335,
+      "validation_positions": 2117,
+      "arena_wdl": [
+        18,
+        9,
+        93
+      ]
+    },
+    {
+      "round": 3,
+      "best_epoch": 1,
+      "train_positions": 15665,
+      "validation_positions": 1069,
+      "arena_wdl": [
+        11,
+        11,
+        98
+      ]
+    }
+  ],
+  "selected_training_round": 2,
+  "baseline_test_wdl": [
+    30,
+    16,
+    146
+  ],
+  "selected_test_wdl": [
+    24,
+    22,
+    146
+  ]
+}

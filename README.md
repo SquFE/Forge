@@ -1,5 +1,27 @@
 # 12×12 五子棋项目
 
+## 训练入口与权重
+
+| 用途 | 入口 | 产物 |
+|---|---|---|
+| 基线监督训练及白棋教师微调 | `training/train.py`、`training/train_white.py` | `training/runs/baseline-*/` |
+| 双方自弈的策略迭代、价值迭代 | `training/rl.py policy`、`training/rl.py value` | `training/runs/rl-policy/`、`training/runs/rl-value/`，各有 8 个历史 checkpoint |
+| 白棋保和专项策略迭代 | `training/rl_white.py` | `training/runs/rl-white-defense/` |
+| 协议选手与 OJ 源码 | `training/play.py`、`submission/baselineV3.cpp` | 历史比赛与对抗统计见 `matches/` |
+
+两个 RL 入口共用 `training/rl_common.py` 中的 C++ 引擎构建、权重加载、开局去重与批量对局。每个历史 checkpoint 的 `black.npz` 和 `white.npz` 位于原轮次目录。
+
+## 白棋保和专项
+
+从价值迭代第 4 轮白网出发，只更新白网。黑方轮换策略迭代第 8 轮、V3 和价值迭代第 4 轮的冻结黑网。训练使用完整对局的终局回报，白胜 +0.25、和棋 0、白负 −1，折扣为 1。黑方行棋节点使用相反符号。每轮用 48 盘验证局面选 epoch，再按独立的固定 120 盘对局选白棋败局最少的训练轮次，同败局数时优先胜局多者。最后用另 192 个开局配对比较初始白网和候选白网。
+
+```sh
+python training/rl_white.py --out training/runs/white-new-run
+python training/play.py --rl-checkpoint training/runs/rl-white-defense/selected
+```
+
+新实验指定新的输出目录。各轮保存白方权重和训练、验证棋谱。`selected/` 配有冻结的策略第 8 轮黑网，可直接启动协议选手。`metrics.json` 记录胜和负，`test.jsonl` 各行的两个赢家依次对应初始白网和入选白网。
+
 ## Python 基线
 
 V4 使用 `python training/play.py --version baselineV4` 启动。黑白共用从随机初始化训练的 30→32→16→1 价值网络。双方 hint 从四手预置开局继续自弈到终局，预置落子不产生样本。实际行棋前局面的标签为行棋方终局胜负乘以 `0.99 ** (剩余手数 - 1)`。搜索阶段仍可使用 VCF。以下命令从项目根目录运行，自弈输出目录须为新目录。
@@ -110,7 +132,7 @@ board, side, z = next(positions(batch, "train"))
 
 board 是分行的 12×12 整数列表，side 使用绝对颜色。将棋盘转为“己方/对方”输入时保留 z 的符号。训练后的权重另行导出至 C++，再用相同局面检查 Python 与 C++ 的前向结果。
 
-### V3 自弈训练
+## 双方自弈训练
 
 在项目根目录用带 NumPy 的 Python 3.10+ 运行。训练脚本会调用本机 C++17 编译器构建临时自弈程序，默认主搜 4 层、宽 8。两种方法从 V3 黑白权重开始，每轮冻结生成棋谱的网络，采集新局面，再分别微调两套权重。
 
