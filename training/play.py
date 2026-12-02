@@ -5,6 +5,7 @@ import sqlite3
 import sys
 import time
 from functools import lru_cache
+from pathlib import Path
 import numpy as np
 from board import FULL, LINES, OPENING, bits, threats, vcf
 from features import features
@@ -107,7 +108,9 @@ def search(own, rival, side, depth, width, weights, alpha=-MATE, beta=MATE, ply=
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--weights", help="Explicit weight override for either color")
+    model = parser.add_mutually_exclusive_group()
+    model.add_argument("--rl-checkpoint", type=Path, help="RL round directory with black.npz and white.npz")
+    model.add_argument("--weights", help="Explicit weight override for either color")
     parser.add_argument("--version", choices=("baselineV2","baselineV3","baselineV4"), default="baselineV2")
     parser.add_argument("--depth", type=int, default=4)
     parser.add_argument("--opening", type=int, nargs="*", default=[], help="Opening book moves after the four initial stones")
@@ -131,7 +134,10 @@ def main():
             path = "baseline-v3/white-hint.npz" if args.version == "baselineV3" and side == 2 else "baseline-v1/value.npz"
             if args.version == "baselineV4":
                 path = "baseline-v4/value.npz"
-            with np.load(args.weights or ROOT/"training/runs"/path) as archive:
+            weights_path = args.weights or ROOT/"training/runs"/path
+            if args.rl_checkpoint:
+                weights_path = args.rl_checkpoint/("black.npz" if side == 1 else "white.npz")
+            with np.load(weights_path) as archive:
                 weights = [archive[f"arr_{i}"] for i in range(6)]
             stones = initial.copy()
             print("OK", flush=True)

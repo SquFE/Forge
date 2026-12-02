@@ -109,3 +109,23 @@ board, side, z = next(positions(batch, "train"))
 ```
 
 board 是分行的 12×12 整数列表，side 使用绝对颜色。将棋盘转为“己方/对方”输入时保留 z 的符号。训练后的权重另行导出至 C++，再用相同局面检查 Python 与 C++ 的前向结果。
+
+### V3 自弈训练
+
+在项目根目录用带 NumPy 的 Python 3.10+ 运行。训练脚本会调用本机 C++17 编译器构建临时自弈程序，默认主搜 4 层、宽 8。两种方法从 V3 黑白权重开始，每轮冻结生成棋谱的网络，采集新局面，再分别微调两套权重。
+
+```sh
+python training/rl.py policy
+python training/rl.py value
+```
+
+`policy` 回归实际终局结果。距终局还有 k 手时，当前行棋方的胜负标签乘以 γ 的 k−1 次方。`value` 分别用每套冻结权重为同一根局面计算折扣 minimax 标签，叶子估值乘以 γ 的搜索手数次方，VCF 证杀按距离计分。两种训练共用提交版的走法生成、搜索和叶子特征，按完整深度选着。每个网络都会在搜索中评估黑走和白走的局面，因此两套网络都用双方局面训练。
+
+默认每轮 128 盘训练、16 盘验证，开局在中央 6×6 范围随机追加四手。训练、验证和对抗开局按盘隔离，并去除保持初始黑白布局的对称重复。每轮另用固定的 50 个留出开局与冻结 V3 交换执色，共 100 局。每轮的黑白权重、棋谱、对抗成绩、用时与优化步数保存在 `training/runs/rl-policy/` 或 `training/runs/rl-value/`。重复执行会从已完成轮次继续。增大同一实验的 `--rounds` 可续训，更换局数、学习率或种子时使用新的 `--out`。
+
+```sh
+python training/rl.py policy --rounds 5 --games 512 --out training/runs/rl-policy-512
+python training/rl.py value  --rounds 5 --games 512 --out training/runs/rl-value-512
+```
+
+例如，使用第三轮价值迭代的权重启动协议选手，可执行 `python training/play.py --rl-checkpoint training/runs/rl-value/round-003`，程序会根据 START 的执色加载对应权重。

@@ -312,9 +312,8 @@ void features(int s,float x[])
 	x[k]=(s==1);
 }
 
-float value(int s)
+float value(int s,const Net &w)
 {
-	const Net &w=net[me-1];
 	float x[30],h[32]{},g[16]{};
 	features(s,x);
 	for(int i=0; i<30; i++)
@@ -329,7 +328,7 @@ float value(int s)
 	return tanh(res+w.b3);
 }
 
-float dfs(int s,int dep,int ply,float alpha,float beta,int &move)
+float dfs(int s,int dep,int ply,float alpha,float beta,int &move,const Net &w,const float *discount=nullptr)
 {
 	if(Clock::now()>=deadline)
 	{
@@ -342,23 +341,23 @@ float dfs(int s,int dep,int ply,float alpha,float beta,int &move)
 	if(len)
 	{
 		move=p;
-		return INF-ply-len;
+		return discount? discount[ply+len-1]:INF-ply-len;
 	}
 	auto danger=threats(3-s,false).win;
 	int block=first_point(danger);
 	if(danger.count()>1)
 	{
 		move=block;
-		return -INF+ply+2;
+		return discount? -discount[ply+1]:-INF+ply+2;
 	}
-	if(dep<=0 && block<0) return value(s);
+	if(dep<=0 && block<0) return value(s,w)*(discount? discount[ply]:1);
 	auto moves=block<0? candidates(s):vector<int>{block};
 	float best=-INF;
 	for(int q:moves)
 	{
 		int next=-1;
 		change(q,s,1);
-		float score=-dfs(3-s,dep-1,ply+1,-beta,-alpha,next);
+		float score=-dfs(3-s,dep-1,ply+1,-beta,-alpha,next,w,discount);
 		change(q,s,-1);
 		if(stopped) break;
 		if(score>best) best=score, move=q;
@@ -382,7 +381,7 @@ int solve()
 	for(int dep:{2,4})
 	{
 		int best=-1;
-		dfs(me,dep,0,-INF,INF,best);
+		dfs(me,dep,0,-INF,INF,best,net[me-1]);
 		if(stopped) break;
 		if(best>=0) p=best;
 	}
