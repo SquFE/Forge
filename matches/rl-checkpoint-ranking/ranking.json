@@ -1,0 +1,503 @@
+{
+  "hard_games": 3200,
+  "v3_games": 3200,
+  "openings": 100,
+  "ranking": [
+    {
+      "checkpoint": "rl-value/round-007",
+      "v3": {
+        "wdl": [
+          106,
+          19,
+          75
+        ],
+        "black_wins": 80,
+        "white_wins": 26,
+        "win_pct": 53.0
+      },
+      "hard": {
+        "wdl": [
+          122,
+          11,
+          67
+        ],
+        "black_wins": 89,
+        "white_wins": 33,
+        "win_pct": 61.0
+      },
+      "wdl": [
+        228,
+        30,
+        142
+      ],
+      "win_pct": 57.0,
+      "score_pct": 60.75,
+      "rank": 1
+    },
+    {
+      "checkpoint": "rl-value/round-008",
+      "v3": {
+        "wdl": [
+          106,
+          19,
+          75
+        ],
+        "black_wins": 80,
+        "white_wins": 26,
+        "win_pct": 53.0
+      },
+      "hard": {
+        "wdl": [
+          122,
+          11,
+          67
+        ],
+        "black_wins": 89,
+        "white_wins": 33,
+        "win_pct": 61.0
+      },
+      "wdl": [
+        228,
+        30,
+        142
+      ],
+      "win_pct": 57.0,
+      "score_pct": 60.75,
+      "rank": 1
+    },
+    {
+      "checkpoint": "rl-value/round-005",
+      "v3": {
+        "wdl": [
+          108,
+          15,
+          77
+        ],
+        "black_wins": 82,
+        "white_wins": 26,
+        "win_pct": 54.0
+      },
+      "hard": {
+        "wdl": [
+          119,
+          14,
+          67
+        ],
+        "black_wins": 88,
+        "white_wins": 31,
+        "win_pct": 59.5
+      },
+      "wdl": [
+        227,
+        29,
+        144
+      ],
+      "win_pct": 56.75,
+      "score_pct": 60.375,
+      "rank": 3
+    },
+    {
+      "checkpoint": "rl-policy/round-005",
+      "v3": {
+        "wdl": [
+          107,
+          17,
+          76
+        ],
+        "black_wins": 81,
+        "white_wins": 26,
+        "win_pct": 53.5
+      },
+      "hard": {
+        "wdl": [
+          118,
+          12,
+          70
+        ],
+        "black_wins": 90,
+        "white_wins": 28,
+        "win_pct": 59.0
+      },
+      "wdl": [
+        225,
+        29,
+        146
+      ],
+      "win_pct": 56.25,
+      "score_pct": 59.875,
+      "rank": 4
+    },
+    {
+      "checkpoint": "rl-policy/round-006",
+      "v3": {
+        "wdl": [
+          106,
+          18,
+          76
+        ],
+        "black_wins": 82,
+        "white_wins": 24,
+        "win_pct": 53.0
+      },
+      "hard": {
+        "wdl": [
+          118,
+          18,
+          64
+        ],
+        "black_wins": 89,
+        "white_wins": 29,
+        "win_pct": 59.0
+      },
+      "wdl": [
+        224,
+        36,
+        140
+      ],
+      "win_pct": 56.0,
+      "score_pct": 60.5,
+      "rank": 5
+    },
+    {
+      "checkpoint": "rl-value/round-004",
+      "v3": {
+        "wdl": [
+          110,
+          14,
+          76
+        ],
+        "black_wins": 84,
+        "white_wins": 26,
+        "win_pct": 55.0
+      },
+      "hard": {
+        "wdl": [
+          113,
+          22,
+          65
+        ],
+        "black_wins": 87,
+        "white_wins": 26,
+        "win_pct": 56.5
+      },
+      "wdl": [
+        223,
+        36,
+        141
+      ],
+      "win_pct": 55.75,
+      "score_pct": 60.25,
+      "rank": 6
+    },
+    {
+      "checkpoint": "rl-value/round-006",
+      "v3": {
+        "wdl": [
+          104,
+          15,
+          81
+        ],
+        "black_wins": 78,
+        "white_wins": 26,
+        "win_pct": 52.0
+      },
+      "hard": {
+        "wdl": [
+          119,
+          14,
+          67
+        ],
+        "black_wins": 88,
+        "white_wins": 31,
+        "win_pct": 59.5
+      },
+      "wdl": [
+        223,
+        29,
+        148
+      ],
+      "win_pct": 55.75,
+      "score_pct": 59.375,
+      "rank": 6
+    },
+    {
+      "checkpoint": "rl-policy/round-007",
+      "v3": {
+        "wdl": [
+          105,
+          19,
+          76
+        ],
+        "black_wins": 77,
+        "white_wins": 28,
+        "win_pct": 52.5
+      },
+      "hard": {
+        "wdl": [
+          117,
+          12,
+          71
+        ],
+        "black_wins": 91,
+        "white_wins": 26,
+        "win_pct": 58.5
+      },
+      "wdl": [
+        222,
+        31,
+        147
+      ],
+      "win_pct": 55.5,
+      "score_pct": 59.375,
+      "rank": 8
+    },
+    {
+      "checkpoint": "rl-policy/round-004",
+      "v3": {
+        "wdl": [
+          101,
+          17,
+          82
+        ],
+        "black_wins": 81,
+        "white_wins": 20,
+        "win_pct": 50.5
+      },
+      "hard": {
+        "wdl": [
+          118,
+          10,
+          72
+        ],
+        "black_wins": 88,
+        "white_wins": 30,
+        "win_pct": 59.0
+      },
+      "wdl": [
+        219,
+        27,
+        154
+      ],
+      "win_pct": 54.75,
+      "score_pct": 58.125,
+      "rank": 9
+    },
+    {
+      "checkpoint": "rl-policy/round-003",
+      "v3": {
+        "wdl": [
+          103,
+          16,
+          81
+        ],
+        "black_wins": 79,
+        "white_wins": 24,
+        "win_pct": 51.5
+      },
+      "hard": {
+        "wdl": [
+          110,
+          18,
+          72
+        ],
+        "black_wins": 83,
+        "white_wins": 27,
+        "win_pct": 55.0
+      },
+      "wdl": [
+        213,
+        34,
+        153
+      ],
+      "win_pct": 53.25,
+      "score_pct": 57.5,
+      "rank": 10
+    },
+    {
+      "checkpoint": "rl-value/round-002",
+      "v3": {
+        "wdl": [
+          97,
+          19,
+          84
+        ],
+        "black_wins": 75,
+        "white_wins": 22,
+        "win_pct": 48.5
+      },
+      "hard": {
+        "wdl": [
+          116,
+          19,
+          65
+        ],
+        "black_wins": 86,
+        "white_wins": 30,
+        "win_pct": 58.0
+      },
+      "wdl": [
+        213,
+        38,
+        149
+      ],
+      "win_pct": 53.25,
+      "score_pct": 58.0,
+      "rank": 10
+    },
+    {
+      "checkpoint": "rl-policy/round-008",
+      "v3": {
+        "wdl": [
+          99,
+          26,
+          75
+        ],
+        "black_wins": 76,
+        "white_wins": 23,
+        "win_pct": 49.5
+      },
+      "hard": {
+        "wdl": [
+          112,
+          17,
+          71
+        ],
+        "black_wins": 85,
+        "white_wins": 27,
+        "win_pct": 56.0
+      },
+      "wdl": [
+        211,
+        43,
+        146
+      ],
+      "win_pct": 52.75,
+      "score_pct": 58.125,
+      "rank": 12
+    },
+    {
+      "checkpoint": "rl-value/round-003",
+      "v3": {
+        "wdl": [
+          100,
+          20,
+          80
+        ],
+        "black_wins": 78,
+        "white_wins": 22,
+        "win_pct": 50.0
+      },
+      "hard": {
+        "wdl": [
+          110,
+          25,
+          65
+        ],
+        "black_wins": 84,
+        "white_wins": 26,
+        "win_pct": 55.0
+      },
+      "wdl": [
+        210,
+        45,
+        145
+      ],
+      "win_pct": 52.5,
+      "score_pct": 58.125,
+      "rank": 13
+    },
+    {
+      "checkpoint": "rl-policy/round-001",
+      "v3": {
+        "wdl": [
+          100,
+          16,
+          84
+        ],
+        "black_wins": 80,
+        "white_wins": 20,
+        "win_pct": 50.0
+      },
+      "hard": {
+        "wdl": [
+          108,
+          19,
+          73
+        ],
+        "black_wins": 81,
+        "white_wins": 27,
+        "win_pct": 54.0
+      },
+      "wdl": [
+        208,
+        35,
+        157
+      ],
+      "win_pct": 52.0,
+      "score_pct": 56.375,
+      "rank": 14
+    },
+    {
+      "checkpoint": "rl-policy/round-002",
+      "v3": {
+        "wdl": [
+          93,
+          15,
+          92
+        ],
+        "black_wins": 74,
+        "white_wins": 19,
+        "win_pct": 46.5
+      },
+      "hard": {
+        "wdl": [
+          114,
+          14,
+          72
+        ],
+        "black_wins": 82,
+        "white_wins": 32,
+        "win_pct": 57.0
+      },
+      "wdl": [
+        207,
+        29,
+        164
+      ],
+      "win_pct": 51.75,
+      "score_pct": 55.375,
+      "rank": 15
+    },
+    {
+      "checkpoint": "rl-value/round-001",
+      "v3": {
+        "wdl": [
+          91,
+          23,
+          86
+        ],
+        "black_wins": 77,
+        "white_wins": 14,
+        "win_pct": 45.5
+      },
+      "hard": {
+        "wdl": [
+          116,
+          18,
+          66
+        ],
+        "black_wins": 82,
+        "white_wins": 34,
+        "win_pct": 58.0
+      },
+      "wdl": [
+        207,
+        41,
+        152
+      ],
+      "win_pct": 51.75,
+      "score_pct": 56.875,
+      "rank": 15
+    }
+  ]
+}
