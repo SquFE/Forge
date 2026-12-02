@@ -1,3 +1,6 @@
+#if __has_include(<bits/stdc++.h>)
+#include<bits/stdc++.h>
+#else
 #include<algorithm>
 #include<array>
 #include<bitset>
@@ -8,6 +11,7 @@
 #include<functional>
 #include<utility>
 #include<vector>
+#endif
 #define pii pair<int,int>
 #define fi first
 #define se second
