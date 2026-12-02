@@ -5,3 +5,5 @@ __pycache__/
 teacher/build/
 data/.selfplay-*/
 .DS_Store
+/submission/baselineV3
+*.dSYM/
