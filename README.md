@@ -20,7 +20,7 @@ python training/rl_white.py --out training/runs/white-new-run
 python training/play.py --rl-checkpoint training/runs/rl-white-defense/selected
 ```
 
-新实验指定新的输出目录。各轮保存白方权重和训练、验证棋谱。`selected/` 配有冻结的策略第 8 轮黑网，可直接启动协议选手。`metrics.json` 记录胜和负，`test.jsonl` 各行的两个赢家依次对应初始白网和入选白网。
+新实验指定新的输出目录。各轮保存白方权重和训练、验证棋谱。`selected/` 配有冻结的策略第 8 轮黑网，可直接启动协议选手。`metrics.json` 记录胜和负，`test.jsonl` 的胜方列依次对应初始白网、入选轮次和末轮，具体轮次见指标中的 `test_columns`。使用 `--resume-from 原实验目录 --rounds 目标总轮数 --out 新目录` 可沿用已保存权重和开局序列续训。
 
 ## Python 基线
 

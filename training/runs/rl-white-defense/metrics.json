@@ -1,6 +1,6 @@
 {
   "config": {
-    "rounds": 3,
+    "rounds": 8,
     "games": 512,
     "validation": 48,
     "arena": 120,
@@ -57,17 +57,82 @@
         11,
         98
       ]
+    },
+    {
+      "round": 4,
+      "best_epoch": 2,
+      "train_positions": 16850,
+      "validation_positions": 952,
+      "arena_wdl": [
+        16,
+        11,
+        93
+      ]
+    },
+    {
+      "round": 5,
+      "best_epoch": 3,
+      "train_positions": 15806,
+      "validation_positions": 1149,
+      "arena_wdl": [
+        14,
+        11,
+        95
+      ]
+    },
+    {
+      "round": 6,
+      "best_epoch": 2,
+      "train_positions": 15547,
+      "validation_positions": 1727,
+      "arena_wdl": [
+        14,
+        16,
+        90
+      ]
+    },
+    {
+      "round": 7,
+      "best_epoch": 0,
+      "train_positions": 15840,
+      "validation_positions": 1912,
+      "arena_wdl": [
+        14,
+        16,
+        90
+      ]
+    },
+    {
+      "round": 8,
+      "best_epoch": 3,
+      "train_positions": 18145,
+      "validation_positions": 2031,
+      "arena_wdl": [
+        14,
+        11,
+        95
+      ]
     }
   ],
-  "selected_training_round": 2,
+  "selected_training_round": 6,
   "baseline_test_wdl": [
     30,
     16,
     146
   ],
   "selected_test_wdl": [
-    24,
-    22,
-    146
+    21,
+    27,
+    144
+  ],
+  "final_test_wdl": [
+    26,
+    30,
+    136
+  ],
+  "test_columns": [
+    "initial",
+    "round-006",
+    "round-008"
   ]
 }

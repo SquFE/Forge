@@ -1,120 +1,120 @@
-{"opening": [52, 64, 103, 44], "black_slot": 0, "winners": [0, 1, 0, 0]}
-{"opening": [101, 88, 44, 42], "black_slot": 2, "winners": [1, 2, 0, 0]}
-{"opening": [63, 99, 68, 53], "black_slot": 3, "winners": [0, 1, 2, 1]}
-{"opening": [79, 51, 76, 55], "black_slot": 0, "winners": [1, 1, 1, 1]}
-{"opening": [42, 64, 104, 54], "black_slot": 2, "winners": [1, 1, 1, 1]}
-{"opening": [67, 101, 40, 68], "black_slot": 3, "winners": [1, 1, 1, 1]}
-{"opening": [68, 76, 43, 88], "black_slot": 0, "winners": [2, 2, 2, 2]}
-{"opening": [90, 42, 63, 88], "black_slot": 2, "winners": [2, 2, 1, 0]}
-{"opening": [90, 68, 39, 63], "black_slot": 3, "winners": [1, 1, 1, 1]}
-{"opening": [80, 55, 100, 52], "black_slot": 0, "winners": [2, 2, 2, 2]}
-{"opening": [63, 43, 100, 104], "black_slot": 2, "winners": [1, 1, 1, 1]}
-{"opening": [56, 55, 44, 101], "black_slot": 3, "winners": [0, 1, 1, 1]}
-{"opening": [52, 56, 51, 103], "black_slot": 0, "winners": [1, 1, 1, 1]}
-{"opening": [92, 104, 56, 40], "black_slot": 2, "winners": [1, 1, 1, 1]}
-{"opening": [64, 52, 87, 68], "black_slot": 3, "winners": [1, 1, 1, 1]}
-{"opening": [56, 80, 104, 76], "black_slot": 0, "winners": [0, 1, 1, 1]}
-{"opening": [68, 63, 55, 39], "black_slot": 2, "winners": [1, 1, 1, 1]}
-{"opening": [87, 67, 44, 91], "black_slot": 3, "winners": [1, 1, 1, 1]}
-{"opening": [91, 51, 52, 40], "black_slot": 0, "winners": [1, 1, 1, 1]}
-{"opening": [100, 51, 91, 56], "black_slot": 2, "winners": [1, 1, 1, 1]}
-{"opening": [39, 91, 75, 40], "black_slot": 3, "winners": [2, 1, 2, 1]}
-{"opening": [79, 51, 40, 103], "black_slot": 0, "winners": [1, 1, 1, 1]}
-{"opening": [67, 102, 44, 104], "black_slot": 2, "winners": [1, 1, 1, 1]}
-{"opening": [67, 54, 39, 52], "black_slot": 3, "winners": [2, 0, 0, 1]}
-{"opening": [63, 89, 99, 40], "black_slot": 0, "winners": [1, 1, 1, 1]}
-{"opening": [51, 92, 39, 80], "black_slot": 2, "winners": [1, 1, 1, 1]}
-{"opening": [92, 102, 51, 53], "black_slot": 3, "winners": [1, 1, 1, 1]}
-{"opening": [104, 40, 100, 101], "black_slot": 0, "winners": [1, 0, 0, 0]}
-{"opening": [99, 43, 89, 41], "black_slot": 2, "winners": [1, 1, 1, 1]}
-{"opening": [87, 42, 100, 90], "black_slot": 3, "winners": [1, 1, 1, 1]}
-{"opening": [100, 53, 99, 51], "black_slot": 0, "winners": [1, 1, 1, 1]}
-{"opening": [55, 43, 75, 64], "black_slot": 2, "winners": [1, 1, 1, 1]}
-{"opening": [42, 79, 64, 102], "black_slot": 3, "winners": [1, 1, 1, 1]}
-{"opening": [75, 76, 42, 52], "black_slot": 0, "winners": [2, 1, 0, 2]}
-{"opening": [99, 91, 100, 56], "black_slot": 2, "winners": [1, 1, 1, 1]}
-{"opening": [64, 67, 100, 44], "black_slot": 3, "winners": [1, 1, 1, 1]}
-{"opening": [41, 101, 43, 64], "black_slot": 0, "winners": [1, 1, 1, 1]}
-{"opening": [104, 99, 79, 75], "black_slot": 2, "winners": [2, 2, 2, 2]}
-{"opening": [68, 52, 39, 89], "black_slot": 3, "winners": [2, 2, 2, 2]}
-{"opening": [55, 40, 54, 75], "black_slot": 0, "winners": [1, 1, 1, 1]}
-{"opening": [99, 56, 76, 92], "black_slot": 2, "winners": [1, 1, 1, 1]}
-{"opening": [54, 56, 75, 51], "black_slot": 3, "winners": [1, 1, 1, 1]}
-{"opening": [55, 102, 56, 53], "black_slot": 0, "winners": [1, 1, 1, 1]}
-{"opening": [76, 44, 100, 64], "black_slot": 2, "winners": [2, 2, 2, 2]}
-{"opening": [43, 39, 55, 53], "black_slot": 3, "winners": [1, 1, 1, 1]}
-{"opening": [92, 91, 79, 43], "black_slot": 0, "winners": [1, 1, 1, 1]}
-{"opening": [63, 102, 99, 64], "black_slot": 2, "winners": [1, 1, 1, 1]}
-{"opening": [103, 100, 87, 89], "black_slot": 3, "winners": [0, 1, 1, 1]}
-{"opening": [102, 89, 79, 100], "black_slot": 0, "winners": [0, 1, 1, 1]}
-{"opening": [79, 99, 40, 80], "black_slot": 2, "winners": [1, 1, 1, 1]}
-{"opening": [76, 55, 99, 104], "black_slot": 3, "winners": [0, 1, 0, 0]}
-{"opening": [41, 101, 102, 79], "black_slot": 0, "winners": [1, 2, 1, 1]}
-{"opening": [63, 56, 44, 90], "black_slot": 2, "winners": [1, 1, 1, 1]}
-{"opening": [91, 44, 40, 89], "black_slot": 3, "winners": [2, 1, 2, 1]}
-{"opening": [41, 92, 91, 40], "black_slot": 0, "winners": [2, 0, 0, 0]}
-{"opening": [79, 44, 54, 91], "black_slot": 2, "winners": [2, 0, 2, 0]}
-{"opening": [101, 79, 64, 63], "black_slot": 3, "winners": [1, 1, 1, 1]}
-{"opening": [103, 100, 90, 79], "black_slot": 0, "winners": [1, 1, 1, 1]}
-{"opening": [41, 63, 75, 67], "black_slot": 2, "winners": [1, 1, 1, 1]}
-{"opening": [44, 89, 51, 41], "black_slot": 3, "winners": [1, 1, 1, 1]}
-{"opening": [40, 104, 99, 54], "black_slot": 0, "winners": [1, 1, 1, 1]}
-{"opening": [101, 64, 44, 87], "black_slot": 2, "winners": [1, 1, 1, 1]}
-{"opening": [39, 53, 102, 80], "black_slot": 3, "winners": [1, 2, 2, 0]}
-{"opening": [43, 52, 99, 64], "black_slot": 0, "winners": [1, 1, 1, 1]}
-{"opening": [68, 41, 63, 44], "black_slot": 2, "winners": [2, 2, 2, 2]}
-{"opening": [54, 40, 103, 56], "black_slot": 3, "winners": [1, 1, 1, 1]}
-{"opening": [68, 91, 44, 75], "black_slot": 0, "winners": [1, 1, 1, 1]}
-{"opening": [76, 80, 39, 41], "black_slot": 2, "winners": [1, 1, 1, 1]}
-{"opening": [87, 56, 88, 103], "black_slot": 3, "winners": [1, 1, 1, 1]}
-{"opening": [67, 75, 40, 39], "black_slot": 0, "winners": [1, 1, 1, 1]}
-{"opening": [99, 53, 89, 92], "black_slot": 2, "winners": [1, 1, 1, 1]}
-{"opening": [54, 102, 104, 51], "black_slot": 3, "winners": [0, 2, 1, 1]}
-{"opening": [63, 89, 39, 92], "black_slot": 0, "winners": [1, 1, 1, 1]}
-{"opening": [51, 79, 54, 104], "black_slot": 2, "winners": [2, 1, 1, 1]}
-{"opening": [104, 64, 55, 51], "black_slot": 3, "winners": [1, 1, 1, 1]}
-{"opening": [80, 91, 56, 100], "black_slot": 0, "winners": [1, 1, 1, 1]}
-{"opening": [89, 43, 53, 44], "black_slot": 2, "winners": [1, 1, 1, 0]}
-{"opening": [75, 40, 104, 39], "black_slot": 3, "winners": [1, 1, 1, 1]}
-{"opening": [56, 67, 102, 91], "black_slot": 0, "winners": [0, 1, 1, 1]}
-{"opening": [52, 90, 63, 39], "black_slot": 2, "winners": [1, 1, 1, 1]}
-{"opening": [44, 53, 75, 92], "black_slot": 3, "winners": [1, 1, 1, 1]}
-{"opening": [100, 51, 101, 41], "black_slot": 0, "winners": [1, 1, 1, 1]}
-{"opening": [43, 51, 63, 88], "black_slot": 2, "winners": [1, 2, 0, 2]}
-{"opening": [99, 87, 52, 44], "black_slot": 3, "winners": [1, 1, 1, 1]}
-{"opening": [91, 102, 53, 56], "black_slot": 0, "winners": [1, 1, 1, 1]}
-{"opening": [39, 42, 79, 104], "black_slot": 2, "winners": [1, 1, 2, 1]}
-{"opening": [56, 87, 53, 104], "black_slot": 3, "winners": [0, 2, 0, 0]}
-{"opening": [104, 42, 68, 76], "black_slot": 0, "winners": [1, 1, 1, 1]}
-{"opening": [103, 67, 102, 88], "black_slot": 2, "winners": [1, 1, 1, 1]}
-{"opening": [92, 76, 75, 63], "black_slot": 3, "winners": [1, 1, 1, 1]}
-{"opening": [43, 88, 100, 103], "black_slot": 0, "winners": [0, 1, 1, 1]}
-{"opening": [104, 63, 80, 103], "black_slot": 2, "winners": [1, 1, 1, 1]}
-{"opening": [99, 67, 102, 103], "black_slot": 3, "winners": [1, 1, 1, 1]}
-{"opening": [68, 75, 56, 39], "black_slot": 0, "winners": [1, 1, 1, 1]}
-{"opening": [63, 92, 90, 101], "black_slot": 2, "winners": [1, 2, 2, 2]}
-{"opening": [90, 88, 99, 42], "black_slot": 3, "winners": [1, 0, 2, 0]}
-{"opening": [75, 102, 42, 54], "black_slot": 0, "winners": [1, 1, 1, 1]}
-{"opening": [99, 39, 55, 42], "black_slot": 2, "winners": [1, 1, 1, 1]}
-{"opening": [53, 102, 63, 68], "black_slot": 3, "winners": [1, 1, 1, 1]}
-{"opening": [101, 87, 51, 80], "black_slot": 0, "winners": [1, 1, 1, 1]}
-{"opening": [44, 103, 76, 101], "black_slot": 2, "winners": [1, 1, 1, 1]}
-{"opening": [41, 75, 51, 99], "black_slot": 3, "winners": [1, 1, 1, 1]}
-{"opening": [79, 44, 80, 55], "black_slot": 0, "winners": [1, 1, 2, 2]}
-{"opening": [63, 76, 75, 67], "black_slot": 2, "winners": [1, 1, 1, 1]}
-{"opening": [104, 54, 90, 43], "black_slot": 3, "winners": [1, 1, 2, 2]}
-{"opening": [67, 102, 54, 43], "black_slot": 0, "winners": [1, 1, 1, 1]}
-{"opening": [88, 53, 80, 91], "black_slot": 2, "winners": [1, 1, 1, 1]}
-{"opening": [75, 88, 53, 99], "black_slot": 3, "winners": [1, 1, 1, 1]}
-{"opening": [90, 103, 68, 54], "black_slot": 0, "winners": [1, 1, 1, 1]}
-{"opening": [43, 88, 90, 52], "black_slot": 2, "winners": [2, 2, 2, 1]}
-{"opening": [92, 53, 43, 102], "black_slot": 3, "winners": [1, 1, 1, 1]}
-{"opening": [67, 54, 90, 87], "black_slot": 0, "winners": [2, 0, 1, 1]}
-{"opening": [87, 42, 56, 88], "black_slot": 2, "winners": [1, 1, 2, 1]}
-{"opening": [91, 104, 88, 79], "black_slot": 3, "winners": [1, 1, 1, 1]}
-{"opening": [91, 76, 90, 104], "black_slot": 0, "winners": [1, 1, 1, 1]}
-{"opening": [54, 87, 99, 92], "black_slot": 2, "winners": [1, 1, 1, 1]}
-{"opening": [90, 79, 88, 80], "black_slot": 3, "winners": [1, 1, 1, 1]}
-{"opening": [64, 39, 104, 55], "black_slot": 0, "winners": [1, 1, 1, 1]}
-{"opening": [44, 41, 101, 87], "black_slot": 2, "winners": [1, 1, 1, 1]}
-{"opening": [90, 79, 63, 101], "black_slot": 3, "winners": [1, 0, 1, 1]}
+{"opening": [52, 64, 103, 44], "black_slot": 0, "winners": [0, 1, 0, 0, 0, 2, 0, 0, 1]}
+{"opening": [101, 88, 44, 42], "black_slot": 2, "winners": [1, 2, 0, 0, 2, 2, 2, 2, 2]}
+{"opening": [63, 99, 68, 53], "black_slot": 3, "winners": [0, 1, 2, 1, 2, 1, 1, 1, 0]}
+{"opening": [79, 51, 76, 55], "black_slot": 0, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [42, 64, 104, 54], "black_slot": 2, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [67, 101, 40, 68], "black_slot": 3, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [68, 76, 43, 88], "black_slot": 0, "winners": [2, 2, 2, 2, 2, 2, 2, 2, 2]}
+{"opening": [90, 42, 63, 88], "black_slot": 2, "winners": [2, 2, 1, 0, 2, 0, 2, 2, 2]}
+{"opening": [90, 68, 39, 63], "black_slot": 3, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [80, 55, 100, 52], "black_slot": 0, "winners": [2, 2, 2, 2, 2, 2, 2, 2, 2]}
+{"opening": [63, 43, 100, 104], "black_slot": 2, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [56, 55, 44, 101], "black_slot": 3, "winners": [0, 1, 1, 1, 0, 0, 1, 1, 1]}
+{"opening": [52, 56, 51, 103], "black_slot": 0, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [92, 104, 56, 40], "black_slot": 2, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [64, 52, 87, 68], "black_slot": 3, "winners": [1, 1, 1, 1, 2, 1, 1, 1, 1]}
+{"opening": [56, 80, 104, 76], "black_slot": 0, "winners": [0, 1, 1, 1, 1, 2, 0, 0, 0]}
+{"opening": [68, 63, 55, 39], "black_slot": 2, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [87, 67, 44, 91], "black_slot": 3, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [91, 51, 52, 40], "black_slot": 0, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [100, 51, 91, 56], "black_slot": 2, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [39, 91, 75, 40], "black_slot": 3, "winners": [2, 1, 2, 1, 1, 0, 0, 0, 0]}
+{"opening": [79, 51, 40, 103], "black_slot": 0, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [67, 102, 44, 104], "black_slot": 2, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [67, 54, 39, 52], "black_slot": 3, "winners": [2, 0, 0, 1, 2, 2, 0, 0, 0]}
+{"opening": [63, 89, 99, 40], "black_slot": 0, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [51, 92, 39, 80], "black_slot": 2, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [92, 102, 51, 53], "black_slot": 3, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [104, 40, 100, 101], "black_slot": 0, "winners": [1, 0, 0, 0, 1, 2, 1, 1, 0]}
+{"opening": [99, 43, 89, 41], "black_slot": 2, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [87, 42, 100, 90], "black_slot": 3, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [100, 53, 99, 51], "black_slot": 0, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [55, 43, 75, 64], "black_slot": 2, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [42, 79, 64, 102], "black_slot": 3, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [75, 76, 42, 52], "black_slot": 0, "winners": [2, 1, 0, 2, 1, 0, 0, 0, 1]}
+{"opening": [99, 91, 100, 56], "black_slot": 2, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [64, 67, 100, 44], "black_slot": 3, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [41, 101, 43, 64], "black_slot": 0, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [104, 99, 79, 75], "black_slot": 2, "winners": [2, 2, 2, 2, 0, 2, 2, 2, 2]}
+{"opening": [68, 52, 39, 89], "black_slot": 3, "winners": [2, 2, 2, 2, 2, 2, 2, 2, 2]}
+{"opening": [55, 40, 54, 75], "black_slot": 0, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [99, 56, 76, 92], "black_slot": 2, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [54, 56, 75, 51], "black_slot": 3, "winners": [1, 1, 1, 1, 2, 2, 0, 0, 2]}
+{"opening": [55, 102, 56, 53], "black_slot": 0, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [76, 44, 100, 64], "black_slot": 2, "winners": [2, 2, 2, 2, 0, 1, 2, 2, 1]}
+{"opening": [43, 39, 55, 53], "black_slot": 3, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [92, 91, 79, 43], "black_slot": 0, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [63, 102, 99, 64], "black_slot": 2, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [103, 100, 87, 89], "black_slot": 3, "winners": [0, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [102, 89, 79, 100], "black_slot": 0, "winners": [0, 1, 1, 1, 1, 1, 0, 0, 1]}
+{"opening": [79, 99, 40, 80], "black_slot": 2, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [76, 55, 99, 104], "black_slot": 3, "winners": [0, 1, 0, 0, 2, 0, 0, 0, 1]}
+{"opening": [41, 101, 102, 79], "black_slot": 0, "winners": [1, 2, 1, 1, 0, 0, 0, 0, 0]}
+{"opening": [63, 56, 44, 90], "black_slot": 2, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [91, 44, 40, 89], "black_slot": 3, "winners": [2, 1, 2, 1, 0, 1, 1, 1, 1]}
+{"opening": [41, 92, 91, 40], "black_slot": 0, "winners": [2, 0, 0, 0, 0, 0, 0, 0, 0]}
+{"opening": [79, 44, 54, 91], "black_slot": 2, "winners": [2, 0, 2, 0, 1, 1, 2, 2, 2]}
+{"opening": [101, 79, 64, 63], "black_slot": 3, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [103, 100, 90, 79], "black_slot": 0, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [41, 63, 75, 67], "black_slot": 2, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [44, 89, 51, 41], "black_slot": 3, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [40, 104, 99, 54], "black_slot": 0, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [101, 64, 44, 87], "black_slot": 2, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [39, 53, 102, 80], "black_slot": 3, "winners": [1, 2, 2, 0, 2, 0, 2, 2, 2]}
+{"opening": [43, 52, 99, 64], "black_slot": 0, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [68, 41, 63, 44], "black_slot": 2, "winners": [2, 2, 2, 2, 2, 2, 2, 2, 2]}
+{"opening": [54, 40, 103, 56], "black_slot": 3, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [68, 91, 44, 75], "black_slot": 0, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [76, 80, 39, 41], "black_slot": 2, "winners": [1, 1, 1, 1, 1, 1, 2, 2, 0]}
+{"opening": [87, 56, 88, 103], "black_slot": 3, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [67, 75, 40, 39], "black_slot": 0, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [99, 53, 89, 92], "black_slot": 2, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [54, 102, 104, 51], "black_slot": 3, "winners": [0, 2, 1, 1, 2, 1, 2, 2, 1]}
+{"opening": [63, 89, 39, 92], "black_slot": 0, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [51, 79, 54, 104], "black_slot": 2, "winners": [2, 1, 1, 1, 1, 2, 1, 1, 1]}
+{"opening": [104, 64, 55, 51], "black_slot": 3, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [80, 91, 56, 100], "black_slot": 0, "winners": [1, 1, 1, 1, 1, 1, 2, 2, 1]}
+{"opening": [89, 43, 53, 44], "black_slot": 2, "winners": [1, 1, 1, 0, 1, 1, 1, 1, 1]}
+{"opening": [75, 40, 104, 39], "black_slot": 3, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [56, 67, 102, 91], "black_slot": 0, "winners": [0, 1, 1, 1, 1, 0, 1, 1, 1]}
+{"opening": [52, 90, 63, 39], "black_slot": 2, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [44, 53, 75, 92], "black_slot": 3, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [100, 51, 101, 41], "black_slot": 0, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [43, 51, 63, 88], "black_slot": 2, "winners": [1, 2, 0, 2, 1, 1, 0, 0, 2]}
+{"opening": [99, 87, 52, 44], "black_slot": 3, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [91, 102, 53, 56], "black_slot": 0, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [39, 42, 79, 104], "black_slot": 2, "winners": [1, 1, 2, 1, 1, 1, 1, 1, 1]}
+{"opening": [56, 87, 53, 104], "black_slot": 3, "winners": [0, 2, 0, 0, 1, 1, 1, 1, 1]}
+{"opening": [104, 42, 68, 76], "black_slot": 0, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [103, 67, 102, 88], "black_slot": 2, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [92, 76, 75, 63], "black_slot": 3, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [43, 88, 100, 103], "black_slot": 0, "winners": [0, 1, 1, 1, 0, 0, 0, 0, 0]}
+{"opening": [104, 63, 80, 103], "black_slot": 2, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [99, 67, 102, 103], "black_slot": 3, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [68, 75, 56, 39], "black_slot": 0, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [63, 92, 90, 101], "black_slot": 2, "winners": [1, 2, 2, 2, 0, 2, 0, 0, 0]}
+{"opening": [90, 88, 99, 42], "black_slot": 3, "winners": [1, 0, 2, 0, 0, 0, 0, 0, 0]}
+{"opening": [75, 102, 42, 54], "black_slot": 0, "winners": [1, 1, 1, 1, 0, 1, 1, 1, 1]}
+{"opening": [99, 39, 55, 42], "black_slot": 2, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [53, 102, 63, 68], "black_slot": 3, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [101, 87, 51, 80], "black_slot": 0, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [44, 103, 76, 101], "black_slot": 2, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [41, 75, 51, 99], "black_slot": 3, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [79, 44, 80, 55], "black_slot": 0, "winners": [1, 1, 2, 2, 1, 1, 1, 1, 1]}
+{"opening": [63, 76, 75, 67], "black_slot": 2, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [104, 54, 90, 43], "black_slot": 3, "winners": [1, 1, 2, 2, 1, 1, 1, 1, 1]}
+{"opening": [67, 102, 54, 43], "black_slot": 0, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [88, 53, 80, 91], "black_slot": 2, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [75, 88, 53, 99], "black_slot": 3, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [90, 103, 68, 54], "black_slot": 0, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [43, 88, 90, 52], "black_slot": 2, "winners": [2, 2, 2, 1, 2, 2, 1, 1, 1]}
+{"opening": [92, 53, 43, 102], "black_slot": 3, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [67, 54, 90, 87], "black_slot": 0, "winners": [2, 0, 1, 1, 2, 1, 2, 2, 2]}
+{"opening": [87, 42, 56, 88], "black_slot": 2, "winners": [1, 1, 2, 1, 2, 1, 0, 0, 2]}
+{"opening": [91, 104, 88, 79], "black_slot": 3, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [91, 76, 90, 104], "black_slot": 0, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [54, 87, 99, 92], "black_slot": 2, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [90, 79, 88, 80], "black_slot": 3, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [64, 39, 104, 55], "black_slot": 0, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [44, 41, 101, 87], "black_slot": 2, "winners": [1, 1, 1, 1, 1, 1, 1, 1, 1]}
+{"opening": [90, 79, 63, 101], "black_slot": 3, "winners": [1, 0, 1, 1, 1, 1, 0, 0, 2]}

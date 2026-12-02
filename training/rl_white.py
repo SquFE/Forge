@@ -54,7 +54,9 @@ def main():
     parser.add_argument("--win-reward", type=float, default=.25)
     parser.add_argument("--seed", type=int, default=71043)
     parser.add_argument("--out", type=Path, default=RUNS/"rl-white-defense")
+    parser.add_argument("--resume-from", type=Path, help="continue an existing run into a new output directory")
     args = parser.parse_args()
+    config = {k:v for k,v in vars(args).items() if k not in ("out", "resume_from")}
     if min(args.rounds, args.games, args.validation, args.arena, args.test, args.epochs) < 1:
         parser.error("sample counts, rounds and epochs must be positive")
     if not 0 < args.win_reward <= 1:
@@ -86,7 +88,26 @@ def main():
         arena_results = [evaluate(initial, arena)]
         current = initial
         reports = []
-        for iteration in range(1, args.rounds+1):
+        if args.resume_from:
+            source = args.resume_from
+            prior = json.loads((source/"metrics.json").read_text())
+            completed = len(prior["rounds"])
+            if config != dict(prior["config"], rounds=args.rounds) or not 0 < completed < args.rounds:
+                parser.error("continuation requires the same settings and a larger round count")
+            saved = [json.loads(line) for line in (source/"selection.jsonl").read_text().splitlines()]
+            if [(r["black_slot"], r["opening"]) for r in saved] != [(b,o) for b,_,_,o in arena]:
+                parser.error("selection openings changed")
+            arena_results = [list(w) for w in zip(*(r["winners"] for r in saved))]
+            reports = prior["rounds"].copy()
+            for iteration in range(1, completed+1):
+                name = f"round-{iteration:03d}"
+                plan = schedule(args.games, True) + schedule(args.validation, True)
+                history = [json.loads(line) for line in (source/name/"games.jsonl").read_text().splitlines()]
+                if [(r["black_slot"], r["opening"]) for r in history] != [(b,o) for b,_,_,o in plan]:
+                    parser.error(f"cannot reproduce opening sequence for {name}")
+                shutil.copytree(source/name, folder/name)
+            current = load(folder/f"round-{completed:03d}"/"white.npz")
+        for iteration in range(len(reports)+1, args.rounds+1):
             train_plan = schedule(args.games, True)
             valid_plan = schedule(args.validation, True)
             plan = train_plan + valid_plan
@@ -118,19 +139,20 @@ def main():
         shutil.copyfile(folder/f"round-{best:03d}"/"white.npz", selected/"white.npz")
         before = evaluate(initial, test)
         after = evaluate(load(selected/"white.npz"), test)
+        final = after if best == args.rounds else evaluate(current, test)
         for name, plan, results in [("selection", arena, arena_results),
-                                    ("test", test, [before, after])]:
+                                    ("test", test, [before, after, final])]:
             with (folder/(name+".jsonl")).open("w") as out:
                 for i, (black, _, _, op) in enumerate(plan):
                     print(json.dumps(dict(opening=op, black_slot=black,
                                           winners=[r[i] for r in results])), file=out)
-        config = {k:v for k,v in vars(args).items() if k!="out"}
         report = dict(config=config, gamma=1, depth=4, width=8, learning_rate=.0003,
                       white_initial=str(WHITE_START.relative_to(RUNS)),
                       frozen_black={slot:str(p.relative_to(RUNS)) for slot,p in zip(BLACK_SLOTS, BLACK_MODELS)},
                       baseline_arena_wdl=white_wdl(arena_results[0]), rounds=reports,
                       selected_training_round=best, baseline_test_wdl=white_wdl(before),
-                      selected_test_wdl=white_wdl(after))
+                      selected_test_wdl=white_wdl(after), final_test_wdl=white_wdl(final),
+                      test_columns=["initial", f"round-{best:03d}", f"round-{args.rounds:03d}"])
         (folder/"metrics.json").write_text(json.dumps(report, indent=2)+"\n")
         folder.rename(args.out)
         print("Test W/D/L:", report["baseline_test_wdl"], "->", report["selected_test_wdl"])
