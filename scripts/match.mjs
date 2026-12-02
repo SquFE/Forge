@@ -130,7 +130,11 @@ for (const tier of tiers) {
   assert(Object.hasOwn(AB_PROFILES, tier), 'Unknown teacher tier: ' + tier);
   if (process.env.MATCH_BOOK) {
     const book = JSON.parse(readFileSync(process.env.MATCH_BOOK, 'utf8'));
-    for (const {seed, opening} of book) for (const color of [1, 2]) {
+    const whiteOnly = process.env.MATCH_WHITE_TEST === '1';
+    const blackOnly = process.env.MATCH_BLACK_TEST === '1';
+    assert(!(whiteOnly && blackOnly));
+    const colors = whiteOnly ? [2] : blackOnly ? [1] : [1, 2];
+    for (const {seed, opening} of book) for (const color of colors) {
       const record = await game(tier, seed, color, opening);
       appendFileSync(output, JSON.stringify(record)+'\n');
     }
