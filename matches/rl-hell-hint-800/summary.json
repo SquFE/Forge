@@ -1,0 +1,186 @@
+{
+  "games": 800,
+  "opening_source": "first 50 of matches/rl-checkpoint-v3-retest.json",
+  "results": {
+    "rl-policy-round-008": {
+      "hell": {
+        "wdl": [
+          63,
+          8,
+          29
+        ],
+        "black": [
+          48,
+          2,
+          0
+        ],
+        "white": [
+          15,
+          6,
+          29
+        ],
+        "unique_traces": 98
+      },
+      "hint": {
+        "wdl": [
+          59,
+          6,
+          35
+        ],
+        "black": [
+          44,
+          3,
+          3
+        ],
+        "white": [
+          15,
+          3,
+          32
+        ],
+        "unique_traces": 98
+      },
+      "wdl": [
+        122,
+        14,
+        64
+      ],
+      "win_pct": 61.0,
+      "score_pct": 64.5
+    },
+    "rl-value-round-004": {
+      "hell": {
+        "wdl": [
+          57,
+          10,
+          33
+        ],
+        "black": [
+          44,
+          2,
+          4
+        ],
+        "white": [
+          13,
+          8,
+          29
+        ],
+        "unique_traces": 98
+      },
+      "hint": {
+        "wdl": [
+          60,
+          9,
+          31
+        ],
+        "black": [
+          43,
+          5,
+          2
+        ],
+        "white": [
+          17,
+          4,
+          29
+        ],
+        "unique_traces": 98
+      },
+      "wdl": [
+        117,
+        19,
+        64
+      ],
+      "win_pct": 58.5,
+      "score_pct": 63.25
+    },
+    "rl-policy-round-007": {
+      "hell": {
+        "wdl": [
+          58,
+          8,
+          34
+        ],
+        "black": [
+          43,
+          4,
+          3
+        ],
+        "white": [
+          15,
+          4,
+          31
+        ],
+        "unique_traces": 98
+      },
+      "hint": {
+        "wdl": [
+          56,
+          10,
+          34
+        ],
+        "black": [
+          44,
+          5,
+          1
+        ],
+        "white": [
+          12,
+          5,
+          33
+        ],
+        "unique_traces": 98
+      },
+      "wdl": [
+        114,
+        18,
+        68
+      ],
+      "win_pct": 57.0,
+      "score_pct": 61.5
+    },
+    "rl-value-round-005": {
+      "hell": {
+        "wdl": [
+          56,
+          7,
+          37
+        ],
+        "black": [
+          42,
+          3,
+          5
+        ],
+        "white": [
+          14,
+          4,
+          32
+        ],
+        "unique_traces": 98
+      },
+      "hint": {
+        "wdl": [
+          55,
+          11,
+          34
+        ],
+        "black": [
+          44,
+          4,
+          2
+        ],
+        "white": [
+          11,
+          7,
+          32
+        ],
+        "unique_traces": 98
+      },
+      "wdl": [
+        111,
+        18,
+        71
+      ],
+      "win_pct": 55.5,
+      "score_pct": 60.0
+    }
+  }
+}
