@@ -93,6 +93,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("method", choices=["policy", "value"])
     parser.add_argument("--rounds", type=int, default=3)
+    parser.add_argument("--continue-after", type=int, default=0, help="keep earlier rounds and change subsequent batch sizes")
     parser.add_argument("--games", type=int, default=128, help="training games per round")
     parser.add_argument("--validation", type=int, default=16, help="validation games per round")
     parser.add_argument("--arena", type=int, default=50, help="held-out openings, played twice")
@@ -108,7 +109,7 @@ def main():
     if not (0 < args.gamma <= 1 and 0 < args.lr < math.inf):
         parser.error("invalid gamma or learning rate")
     out = args.out or RUNS / ("rl-"+args.method)
-    config = {k: v for k, v in vars(args).items() if k not in ("out", "rounds")}
+    config = {k: v for k, v in vars(args).items() if k not in ("out", "rounds", "continue_after")}
     out.mkdir(parents=True, exist_ok=True)
     baseline = [load(path) for path in V3]
     current = baseline
@@ -122,14 +123,21 @@ def main():
         subprocess.run([os.environ.get("CXX", "c++"), "-std=c++17", "-O2",
                         ROOT/"training/rl_engine.cpp", "-o", exe], check=True)
         for iteration in range(1, args.rounds+1):
-            games = [(0, 1, mode, op) for op in openings(rng, seen, args.games+args.validation)]
             checkpoint = out / f"round-{iteration:03d}"
+            if iteration <= args.continue_after and not checkpoint.exists():
+                parser.error(f"missing continuation checkpoint: {checkpoint}")
             if checkpoint.exists():
                 report = json.loads((checkpoint/"metrics.json").read_text())
-                if report["config"] != config:
+                prior = report["config"]
+                expected = dict(config)
+                if iteration <= args.continue_after:
+                    expected.update(games=prior["games"], validation=prior["validation"])
+                if prior != expected:
                     parser.error("existing run has different settings; choose a new --out")
+                openings(rng, seen, prior["games"]+prior["validation"])
                 current = [load(checkpoint/(c+".npz")) for c in ("black", "white")]
                 continue
+            games = [(0, 1, mode, op) for op in openings(rng, seen, args.games+args.validation)]
             start = time.perf_counter()
             records = play(exe, weightfile, current+baseline, games, args.gamma, args.depth)
             x, y = dataset(records[:args.games], args.method, args.gamma)

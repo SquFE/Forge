@@ -1,0 +1,158 @@
+{
+  "rl-round8": {
+    "policy-hard": {
+      "black_WDL": [
+        45,
+        3,
+        2
+      ],
+      "white_WDL": [
+        22,
+        2,
+        26
+      ],
+      "WDL": [
+        67,
+        5,
+        28
+      ],
+      "score_pct": 69.5,
+      "distinct_games": 100
+    },
+    "policy-v3": {
+      "black_WDL": [
+        39,
+        8,
+        3
+      ],
+      "white_WDL": [
+        12,
+        1,
+        37
+      ],
+      "WDL": [
+        51,
+        9,
+        40
+      ],
+      "score_pct": 55.5,
+      "distinct_games": 81
+    },
+    "value-hard": {
+      "black_WDL": [
+        45,
+        2,
+        3
+      ],
+      "white_WDL": [
+        16,
+        5,
+        29
+      ],
+      "WDL": [
+        61,
+        7,
+        32
+      ],
+      "score_pct": 64.5,
+      "distinct_games": 100
+    },
+    "value-v3": {
+      "black_WDL": [
+        38,
+        7,
+        5
+      ],
+      "white_WDL": [
+        11,
+        1,
+        38
+      ],
+      "WDL": [
+        49,
+        8,
+        43
+      ],
+      "score_pct": 53.0,
+      "distinct_games": 83
+    }
+  },
+  "unique": {
+    "policy-hard": {
+      "black_WDL": [
+        41,
+        6,
+        3
+      ],
+      "white_WDL": [
+        28,
+        5,
+        17
+      ],
+      "WDL": [
+        69,
+        11,
+        20
+      ],
+      "score_pct": 74.5,
+      "distinct_games": 100
+    },
+    "policy-v3": {
+      "black_WDL": [
+        34,
+        13,
+        3
+      ],
+      "white_WDL": [
+        20,
+        5,
+        25
+      ],
+      "WDL": [
+        54,
+        18,
+        28
+      ],
+      "score_pct": 63.0,
+      "distinct_games": 100
+    },
+    "value-hard": {
+      "black_WDL": [
+        39,
+        6,
+        5
+      ],
+      "white_WDL": [
+        25,
+        9,
+        16
+      ],
+      "WDL": [
+        64,
+        15,
+        21
+      ],
+      "score_pct": 71.5,
+      "distinct_games": 100
+    },
+    "value-v3": {
+      "black_WDL": [
+        29,
+        11,
+        10
+      ],
+      "white_WDL": [
+        19,
+        5,
+        26
+      ],
+      "WDL": [
+        48,
+        16,
+        36
+      ],
+      "score_pct": 56.0,
+      "distinct_games": 100
+    }
+  }
+}

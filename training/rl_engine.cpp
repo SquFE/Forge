@@ -18,7 +18,7 @@ bool won(int p,int side)
 
 int main(int argc,char **argv)
 {
-	if(argc!=4) return 2;
+	if(argc!=4 && (argc!=9 || std::string(argv[4])!="--match")) return 2;
 	// Slots 0/1 hold the current black/white models; 2/3 hold the reference.
 	Net weights[4];
 	static_assert(sizeof(Net)==(30*32+32+32*16+16+16+1)*sizeof(float),"unexpected weight layout");
@@ -32,6 +32,42 @@ int main(int argc,char **argv)
 	deadline=Clock::time_point::max();
 	std::cout<<std::setprecision(9);
 
+	if(argc==9)
+	{
+		std::string cmd;
+		while(std::cin>>cmd)
+		{
+			if(cmd=="START")
+			{
+				if(!(std::cin>>me) || (me!=1 && me!=2)) return 3;
+				start_game();
+				for(int i=0; i<4; i++)
+				{
+					int p=std::stoi(argv[5+i]);
+					if(p<0 || p>=M || board[p]) return 3;
+					change(p,1+i%2,1);
+				}
+				std::cout<<"OK"<<std::endl;
+			}
+			else if(cmd=="TURN")
+			{
+				int p=-1;
+				dfs(me,depth,0,-INF,INF,p,weights[me-1]);
+				if(p<0 || board[p]) return 3;
+				change(p,me,1);
+				std::cout<<p/N<<' '<<p%N<<std::endl;
+			}
+			else if(cmd=="PLACE")
+			{
+				int r,c;
+				if(!(std::cin>>r>>c) || !inside(r,c) || board[r*N+c]) return 3;
+				change(r*N+c,3-me,1);
+			}
+			else if(cmd=="END") break;
+			else return 3;
+		}
+		return 0;
+	}
 	int black,white,labels;
 	while(std::cin>>black>>white>>labels)
 	{

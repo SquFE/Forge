@@ -1,0 +1,44 @@
+{
+  "config": {
+    "method": "policy",
+    "games": 512,
+    "validation": 16,
+    "arena": 50,
+    "epochs": 3,
+    "depth": 4,
+    "gamma": 0.99,
+    "lr": 0.0003,
+    "seed": 2026
+  },
+  "round": 4,
+  "train_positions": 16443,
+  "validation_positions": 850,
+  "models": {
+    "black": {
+      "best_epoch": 2,
+      "adam_steps": 387,
+      "valid_mse": 0.2017013430595398
+    },
+    "white": {
+      "best_epoch": 2,
+      "adam_steps": 387,
+      "valid_mse": 0.20901453495025635
+    }
+  },
+  "adam_step_budget_per_net": 387,
+  "selfplay_seconds": 10.718223750125617,
+  "fit_seconds": 0.06523445784114301,
+  "arena_seconds": 1.1587975840084255,
+  "vs_v3_wdl": {
+    "black": [
+      39,
+      7,
+      4
+    ],
+    "white": [
+      18,
+      2,
+      30
+    ]
+  }
+}

@@ -30,12 +30,17 @@ async function game(tier, seed, baseline, opening = []) {
   };
   const version = process.env.MATCH_VERSION || 'baselineV2';
   const playerArgs = ['training/play.py','--version',version];
+  const checkpoint = process.env.MATCH_RL_CHECKPOINT;
+  if (checkpoint) playerArgs.push('--rl-checkpoint', checkpoint);
   if (opening.length) playerArgs.push('--opening', ...opening.map(String));
   const width = Number(process.env.MATCH_WIDTH || 8);
   const depth = Number(process.env.MATCH_DEPTH || 4);
   playerArgs.push('--depth', String(depth), '--width', String(width));
   if (cacheDir) playerArgs.push('--match-cache', join(cacheDir, 'moves.sqlite'));
-  const bot = spawn(python, playerArgs, {stdio: ['pipe','pipe','inherit']});
+  const native = process.env.MATCH_RL_NATIVE;
+  if (native) assert(checkpoint && process.env.MATCH_RL_WEIGHTS && !cacheDir && opening.length===4 && width===8);
+  const args = native ? [process.env.MATCH_RL_WEIGHTS,'.99',String(depth),'--match',...opening.map(String)] : playerArgs;
+  const bot = spawn(native || python, args, {stdio: ['pipe','pipe','inherit']});
   const closed = new Promise((resolve, reject) => {
     bot.once('error', reject);
     bot.once('close', resolve);
@@ -84,7 +89,7 @@ async function game(tier, seed, baseline, opening = []) {
   } finally {
     if (bot.exitCode === null) bot.kill();
   }
-  return {id: tier+'-'+seed+'-'+baseline, tier, seed, baseline, version, depth, opening,
+  return {id: tier+'-'+seed+'-'+baseline, tier, seed, baseline, version: checkpoint || version, depth, opening,
           width, winner, moves, turnMs};
 }
 
@@ -123,6 +128,14 @@ function bookOpening(seed) {
 
 for (const tier of tiers) {
   assert(Object.hasOwn(AB_PROFILES, tier), 'Unknown teacher tier: ' + tier);
+  if (process.env.MATCH_BOOK) {
+    const book = JSON.parse(readFileSync(process.env.MATCH_BOOK, 'utf8'));
+    for (const {seed, opening} of book) for (const color of [1, 2]) {
+      const record = await game(tier, seed, color, opening);
+      appendFileSync(output, JSON.stringify(record)+'\n');
+    }
+    continue;
+  }
   if (process.env.MATCH_WHITE_TEST === '1' || process.env.MATCH_BLACK_TEST === '1') {
     assert(!(process.env.MATCH_WHITE_TEST === '1' && process.env.MATCH_BLACK_TEST === '1'));
     const color = process.env.MATCH_BLACK_TEST === '1' ? 1 : 2;
