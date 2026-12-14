@@ -7,3 +7,6 @@ data/.selfplay-*/
 .DS_Store
 /submission/baselineV3
 *.dSYM/
+
+# Local engines and test binaries
+/.local/
