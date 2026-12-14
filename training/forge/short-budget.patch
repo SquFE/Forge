@@ -1,0 +1,96 @@
+diff --git a/submission/forge.cpp b/submission/forge.cpp
+index 972a4f5..5a338e7 100644
+--- a/submission/forge.cpp
++++ b/submission/forge.cpp
+@@ -1609,6 +1609,13 @@ uint64_t keyFor(int s) {return hashKey^(s==1?0:turnKey);}
+ // are used to reject candidates, never depth cutoffs or interrupted nodes.
+ struct Proof { uint64_t key; int16_t move, depth; };
+ Proof proofs[1<<18];
++// Successful proofs are independent of the caller's depth. Negative entries
++// describe only the bounded attack generator and never settle a position.
++int provenDepth(int s) {
++    uint64_t k=keyFor(s);
++    const auto &e=proofs[k&((1<<18)-1)];
++    return e.key==k && e.move>=0?e.depth:0;
++}
+ int vct(int s,int depth) {
+     if(timeout()) return -1;
+     uint64_t k=keyFor(s);
+@@ -1619,6 +1626,7 @@ int vct(int s,int depth) {
+     if(d.win>=0) return d.win;
+     if(d.blocks>1 || depth<3) return -1;
+     if(!d.blocks && d.fork>=0) return d.fork;
++    if(d.blocks && at(s,d.block).tier==5) return d.block;
+     if(depth<5) return -1;
+     List attacks;
+     for(int p=0;p<M;++p) if(!board[p] && (!d.blocks || p==d.block)) {
+@@ -1669,6 +1677,7 @@ float simulate(int i,int s,int ply) {
+     if(!node.visits) {
+         Danger d(s);
+         int result=d.outcome();
++        if(!result) result=provenDepth(s);
+         if(result) node.status=result>0?1:-1;
+         if(!result && countStones<M && ply<LIMIT) {
+             Cells mask=defenses(s,d);
+@@ -1688,7 +1697,15 @@ float simulate(int i,int s,int ply) {
+             for(auto &e:node.edges) e.prior=.9f*e.prior/total+.1f/legal.n;
+         }
+         node.visits=1;
+-        node.minimax=node.sum=result?float(node.status):countStones==M?0:evaluate(s);
++        if(!result && d.blocks && !node.edges.empty()) {
++            Play block(d.block,s);
++            Danger after(3-s);
++            int next=after.outcome();
++            if(next) node.status=next>0?-1:1;
++            node.minimax=node.sum=next?float(node.status):countStones==M?0:-evaluate(3-s);
++        } else {
++            node.minimax=node.sum=result?float(node.status):countStones==M?0:evaluate(s);
++        }
+         return node.sum;
+     }
+     if(node.edges.empty() || node.status) return node.q();
+@@ -1761,6 +1778,10 @@ int searched;
+ int pvs(int s,int depth,int ply,int alpha,int beta,int &best) {
+     if(timeout() || countStones==M) return 0;
+     uint64_t k=keyFor(s);
++    if(ply) {
++        int length=provenDepth(s);
++        if(length) return WIN-ply-length;
++    }
+     Entry &e=cache[k&((1<<20)-1)];
+     int hint=-1, original=alpha;
+     if(e.key==k && e.bound) {
+@@ -1851,7 +1872,9 @@ int choose(int s,int ms) {
+     memset(historyScore,0,sizeof historyScore);
+
+ #ifndef NO_VCT
+-    until(start+portion(16));
++    // In short games reserve at least three quarters of the turn for PVS.
++    int attackPct=ms<150?5:ms<500?9:13;
++    until(start+portion(attackPct));
+     for(int depth:{5,9,13,17,21}) {
+         int attack=vct(s,depth);
+         if(attack>=0) return attack;
+@@ -1859,7 +1882,7 @@ int choose(int s,int ms) {
+     }
+     // If passing would lose, test the *opponent* to move directly after
+     // each defense. vct handles forced replies itself, including counter-fours.
+-    until(min(end,Clock::now()+portion(8)));
++    until(min(end,Clock::now()+portion(ms<150?2:6)));
+     int threat=-1;
+     for(int depth:{5,9,13,17}) {
+         threat=vct(3-s,depth);
+@@ -1867,11 +1890,11 @@ int choose(int s,int ms) {
+     }
+     if(threat>=0) {
+         rootBonus[threat]+=2;
+-        Time stop=min(end,Clock::now()+portion(16));
++        Time stop=min(end,Clock::now()+portion(ms<150?5:14));
+         for(int i=0;i<min(root.n,24) && Clock::now()<stop;++i) {
+             int p=root.items[i].p;
+             Play move(p,s);
+-            until(min(stop,Clock::now()+portion(2)));
++            until(min(stop,Clock::now()+portion(ms<150?1:2)));
+             for(int depth:{5,9,13,17}) {
+                 if(vct(3-s,depth)>=0) {rejected.set(p); break;}
+                 if(stopped) break;

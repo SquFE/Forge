@@ -23,3 +23,8 @@ extern "C" int extract(float *x, float *moves, float *mask) {
     }
     return 1;
 }
+extern "C" float prediction(float *scores) {
+    int s=1+countStones%2;
+    for(int p=0;p<M;++p) scores[p]=board[p]?-1e6f:policy(s,p);
+    return evaluate(s);
+}
