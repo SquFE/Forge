@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Forge v3 项目讲解演示</title>
+<style>
+:root {
+  --bg:#f6f4ee; --card:#ffffff; --ink:#1b2923; --muted:#566860;
+  --g:#1e5c4a; --g-soft:#e8f3ed; --amber:#b87826; --amber-soft:#fdf5e7;
+  --red:#a64438; --border:#dce4de;
+}
+* { box-sizing:border-box; }
+body {
+  margin:0; background:var(--bg); color:var(--ink);
+  font:15.5px/1.68 "PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+}
+.topbar {
+  position:sticky; top:0; z-index:20;
+  background:rgba(24,74,59,.96); backdrop-filter:blur(8px); color:#fff;
+  padding:10px 24px; display:flex; align-items:center; justify-content:space-between; gap:16px;
+}
+.topbar .brand { font-weight:700; font-size:15.5px; letter-spacing:.02em; }
+.topbar nav { display:flex; gap:10px; flex-wrap:wrap; }
+.topbar nav a {
+  color:#d9f0e5; text-decoration:none; font-size:13.5px; padding:4px 10px; border-radius:999px;
+}
+.topbar nav a:hover, .topbar nav a.cta { background:rgba(255,255,255,.16); color:#fff; }
+.topbar nav a.cta { font-weight:700; border:1px solid rgba(255,255,255,.35); }
+
+.wrap { max-width:1160px; margin:0 auto; padding:22px 22px 60px; }
+section.stage {
+  background:var(--card); border:1px solid var(--border); border-radius:16px;
+  padding:22px 26px; margin-bottom:20px; scroll-margin-top:64px;
+}
+.st-head { display:flex; justify-content:space-between; align-items:baseline; gap:12px; margin-bottom:14px; border-bottom:1px solid #ebf0ec; padding-bottom:10px; }
+.st-head h2 { margin:0; font-size:21px; color:#153f32; }
+.st-head .time { font-size:13px; font-weight:700; color:var(--g); background:var(--g-soft); padding:3px 11px; border-radius:999px; }
+
+/* Stage 1: Evolution Timeline */
+.evo { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin:12px 0 18px; }
+.evo-step {
+  background:#faf9f5; border:1px solid var(--border); border-radius:12px; padding:14px 15px; position:relative;
+}
+.evo-step.best { background:#edf7f2; border-color:var(--g); box-shadow:0 2px 10px rgba(30,92,74,.08); }
+.evo-step .ver { font-size:12px; font-weight:700; color:var(--g); letter-spacing:.04em; }
+.evo-step h3 { margin:4px 0 6px; font-size:15.5px; }
+.evo-step p { margin:0; font-size:13.5px; color:var(--muted); }
+.evo-step .metric { margin-top:8px; padding-top:8px; border-top:1px dashed #d6e0d9; font-size:13px; font-weight:600; color:#194b3c; }
+
+.pits { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+.pit { background:var(--amber-soft); border-left:4px solid var(--amber); border-radius:10px; padding:12px 14px; }
+.pit h4 { margin:0 0 5px; font-size:14.5px; color:#74480e; }
+.pit p { margin:0; font-size:13.5px; color:#5a3d14; }
+.pit b { color:#154a3a; }
+
+/* Score bar comparison */
+.bars { margin-top:16px; display:grid; gap:8px; }
+.brow { display:grid; grid-template-columns:210px 1fr 120px; align-items:center; gap:12px; font-size:13.8px; }
+.btrack { height:18px; background:#edf1ee; border-radius:999px; overflow:hidden; }
+.bfill { height:100%; border-radius:999px; background:linear-gradient(90deg,#2a7861,#1e5c4a); }
+.bfill.old { background:#9eb0a7; }
+
+/* Stage 2: Funnel & Efficiency */
+.funnel { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:10px; margin:12px 0 16px; }
+.fstep {
+  border:1px solid var(--border); border-radius:12px; padding:12px 12px; text-align:center; background:#fafaf7;
+}
+.fstep.hi { background:var(--g); color:#fff; border-color:var(--g); }
+.fstep .num { font-size:11.5px; font-weight:700; opacity:.8; }
+.fstep h4 { margin:4px 0; font-size:14.5px; }
+.fstep p { margin:0; font-size:12.5px; opacity:.88; }
+
+.eff { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }
+.ecard { background:#f3f8f5; border:1px solid #d2e4da; border-radius:12px; padding:12px 14px; }
+.ecard span { font-size:12px; color:var(--muted); display:block; }
+.ecard b { font-size:17px; color:#154638; display:block; margin:2px 0 4px; }
+.ecard p { margin:0; font-size:13px; color:#3d534a; }
+
+/* Stage 3: Source Code Switcher */
+.ctabs { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
+.ctab {
+  border:1px solid var(--border); background:#f5f7f5; color:var(--ink);
+  padding:7px 13px; border-radius:9px; font:600 13.5px/1.2 inherit; cursor:pointer;
+}
+.ctab.on { background:var(--g); color:#fff; border-color:var(--g); }
+.cpanel { display:none; }
+.cpanel.on { display:block; }
+.cmeta {
+  display:flex; flex-direction:column; gap:4px; background:#edf5f0;
+  border-left:4px solid var(--g); border-radius:8px; padding:10px 14px; margin-bottom:10px; font-size:13.8px;
+}
+.cmeta strong { color:#154437; font-family:ui-monospace,Menlo,monospace; font-size:13px; }
+.cpanel pre {
+  margin:0; background:#17211d; color:#e6efe9; border-radius:12px; padding:14px 16px;
+  overflow-x:auto; font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+.ln { display:inline-block; width:34px; color:#6d857b; margin-right:10px; text-align:right; user-select:none; }
+.dim { color:#6d857b; }
+
+.jump-bar {
+  display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;
+  margin-top:14px; padding-top:12px; border-top:1px solid var(--border); font-size:13.5px; color:var(--muted);
+}
+.jump-bar a { color:var(--g); font-weight:600; text-decoration:none; margin-left:12px; }
+
+@media(max-width:900px) {
+  .evo,.pits,.funnel,.eff { grid-template-columns:1fr 1fr; }
+  .brow { grid-template-columns:140px 1fr 90px; }
+}
+@media(max-width:600px) {
+  .evo,.pits,.funnel,.eff { grid-template-columns:1fr; }
+}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">Forge v3 · 12×12 五子棋项目讲解演示</div>
+  <nav>
+    <a href="#s1">1. 迭代与踩坑复盘</a>
+    <a href="#s2">2. Forge v3 思路与效率</a>
+    <a href="#s3" class="cta">3. 跳转到源代码精讲 ↓</a>
+    <a href="../submission/forgeV3.cpp">原源码 ↗</a>
+    <a href="五子棋版本详解.html">全版本数据 ↗</a>
+  </nav>
+</div>
+
+<div class="wrap">
+  <!-- STAGE 1 -->
+  <section class="stage" id="s1">
+    <div class="st-head">
+      <h2>一、迭代优化过程：遇到的问题与解决方法</h2>
+      <span class="time">讲解 0:00 – 1:15</span>
+    </div>
+
+    <div class="evo">
+      <div class="evo-step">
+        <div class="ver">STAGE 1 · 基线与 OJ #3</div>
+        <h3>浅搜 4×8 + 30 维 MLP</h3>
+        <p>监督训练 V1–V3 后做自弈强化学习（策略迭代第 8 轮），提交 OJ #3。</p>
+        <div class="metric">痛点：59 局 OJ 败谱中 51 局执白，中位数 27 手被组合杀，漏防点未进候选。</div>
+      </div>
+      <div class="evo-step">
+        <div class="ver">STAGE 2 · Forge v1</div>
+        <h3>9 格查表 + VCT + 线性策略</h3>
+        <p>重构为 C++17 增量棋形引擎，加入 AND/OR 算杀 VCT、PUCT 与 1,301 局面开局表。</p>
+        <div class="metric">突破：98/98 战术题全对；但 30 维计数看不到空间位置，续训 4,480 盘触顶。</div>
+      </div>
+      <div class="evo-step">
+        <div class="ver">STAGE 3 · Forge v2 &amp; 搜索消融</div>
+        <h3>空间/攻防特征 + 去 PUCT</h3>
+        <p>升级空间圈层+攻防重叠特征与活跃点残差策略；消融发现 40 ms 下短时 PUCT 拖后腿。</p>
+        <div class="metric">突破：改 2-way TT 并把 75% 预算还给 PVS，平衡组对原版暴涨至 63.5%。</div>
+      </div>
+      <div class="evo-step best">
+        <div class="ver">STAGE 4 · Forge v3（最终版）</div>
+        <h3>116 维急所 + 7.8 万纯教师</h3>
+        <p>新增四象限集中度与急所 Max-Pooling，剔除终局噪声改用纯 24k–30k 节点 DAgger 精馏 + 零损提速。</p>
+        <div class="metric">战绩：三强循环赛双杀夺冠（54.2%）；课程协议首次执白击败原版 Forge。</div>
+      </div>
+    </div>
+
+    <div class="pits">
+      <div class="pit">
+        <h4>踩坑 1：网络越大反而下得越弱？</h4>
+        <p>第一版 v2 用 <code>64→32</code> 大网络并在 <code>change()</code> 里增量维护特征，结果拖慢了 VCT、40 ms 下搜索掉 2 层，实战反而输给原版。<b>解决：</b>保持 <code>change()</code> 零额外开销，改用叶节点稀疏 <code>32→16→2</code>，搜索深度追平原版，平衡组对 Rapfi 直接从 16.7% 飙升到 26%–28.1%。</p>
+      </div>
+      <div class="pit">
+        <h4>踩坑 2：有损剪枝与短时 PUCT 的取舍</h4>
+        <p>消融实测：RFP/Futility 虽让深度 +1 层，但五子棋漏掉一步安静防点即满盘皆输，平衡组对 Rapfi 从 27.1% 跌到 19.8%；短时 PUCT 不共享 TT 浪费 12% 时间。<b>解决：</b>移除 PUCT 与有损剪枝，专注无损 2-way 深度优先 TT + 死格过滤。</p>
+      </div>
+      <div class="pit">
+        <h4>踩坑 3：自弈终局噪声导致估值漂移</h4>
+        <p>DAgger 中混入 12% 终局胜负（±1）拉高了验证集 MSE（0.104 → 0.118）。<b>解决：</b>用 8 核 24k–30k 节点纯 Rapfi 重新标注全部实战分布（7.8 万纯强教师样本），兼顾实战覆盖与低方差。</p>
+      </div>
+    </div>
+
+    <div class="bars">
+      <div class="brow"><span>原版 Forge · 平衡对 Rapfi</span><div class="btrack"><div class="bfill old" style="width:33.4%"></div></div><strong>16.7% (6/4/38)</strong></div>
+      <div class="brow"><span>上轮最强 RL (Policy 8)</span><div class="btrack"><div class="bfill old" style="width:39.6%"></div></div><strong>19.8% (7/5/36)</strong></div>
+      <div class="brow"><span>Forge v3 · 终极版（推荐）</span><div class="btrack"><div class="bfill" style="width:50.0%"></div></div><strong>25.0% · 课程执白胜</strong></div>
+      <div class="brow"><span>Forge v3 · 32宽版（峰值）</span><div class="btrack"><div class="bfill" style="width:56.2%"></div></div><strong>28.1% (9/9/30)</strong></div>
+    </div>
+  </section>
+
+  <!-- STAGE 2 -->
+  <section class="stage" id="s2">
+    <div class="st-head">
+      <h2>二、Forge v3 核心思路与运行效率亮点</h2>
+      <span class="time">讲解 1:15 – 1:45</span>
+    </div>
+
+    <div class="funnel">
+      <div class="fstep"><div class="num">STEP 1</div><h4>即时战术</h4><p>Danger 扫盘<br>成五 / 必挡 / 双杀</p></div>
+      <div class="fstep"><div class="num">STEP 2</div><h4>开局表</h4><p>前 10 手二分查找<br>1,301 离线深算局面</p></div>
+      <div class="fstep"><div class="num">STEP 3 · 10%</div><h4>进攻 VCT</h4><p>AND/OR 连续威胁<br>深度 5→17 主动抢杀</p></div>
+      <div class="fstep"><div class="num">STEP 4 · 5%+10%</div><h4>防守筛查</h4><p>探测对手杀棋<br>拉黑必败候选 (ban)</p></div>
+      <div class="fstep hi"><div class="num">STEP 5 · ~75%</div><h4>主力 PVS</h4><p>2-way 深度优先 TT<br>死格过滤 + LMR</p></div>
+    </div>
+
+    <div class="eff">
+      <div class="ecard"><span>算法效率 · 棋形识别</span><b>O(1) 两级查表</b><p>16-bit 窗口查 <code>lut[65536]</code>，四向 11 进制查 <code>pat[14641]</code>，落子仅改 ≤32 邻点。</p></div>
+      <div class="ecard"><span>运行时间 · 神经推理</span><b>稀疏前向 + 预投影</b><p>策略前 36 维离线折入 <code>pat</code> 表；价值网仅乘 ~20 个非零桶，零 <code>logf</code> 调用。</p></div>
+      <div class="ecard"><span>搜索空间 · 无损加速</span><b>2-way TT + 死格过滤</b><p>双槽保护高层结果；非强制节点跳过四向无子死格，候选数减半且零误剪。</p></div>
+      <div class="ecard"><span>体积与内存</span><b>111 KB · ~24 MiB</b><p>纯 C++17 单文件零外部依赖，81 秒安全时钟动态分配单手 1–1,450 ms。</p></div>
+    </div>
+  </section>
+
+  <!-- STAGE 3 -->
+  <section class="stage" id="s3">
+    <div class="st-head">
+      <h2>三、源代码逐模块精讲（可点击切换，或切至 VS Code 对应行号）</h2>
+      <span class="time">讲解 1:45 – 5:00</span>
+    </div>
+
+    <div class="ctabs"><button class="ctab on" data-id="m1">① 增量棋形与两级查表</button><button class="ctab" data-id="m2">② 116 维稀疏价值网</button><button class="ctab" data-id="m3">③ 44+8 预计算策略网</button><button class="ctab" data-id="m4">④ 即时战术与 VCT 算杀</button><button class="ctab" data-id="m5">⑤ 2-way TT、PVS 与时钟</button></div>
+    <div class="cpanel on" id="m1">
+          <div class="cmeta"><strong>L73–L184 · classify / init / change / Play</strong><span>每个空点 4 方向 9 格窗口压成 16-bit 查 lut(65536)，再按 11 进制合成查 pat(14641)；落子 change() 只异或更新受影响的最多 32 个邻点，RAII 结构 Play 自动回溯。</span></div>
+          <pre><code><span class="ln">115</span>        for(int d=0; d&lt;4; d++) x[k/pw[d]%11]++;
+<span class="ln">116</span>        int c3=x[6]+x[7],c2=x[3]+x[4],c4=x[8];
+<span class="ln">117</span>        x[11]=c2&gt;=2; x[12]=x[5] &amp;&amp; c2; x[13]=c3 &amp;&amp; c2;
+<span class="ln">118</span>        x[14]=c3&gt;=2; x[15]=c3 &amp;&amp; c4; x[16]=c4&gt;=2; x[17]=x[5]&gt;=2;
+<span class="ln">119</span>        a.tier=x[10]? 6:(x[9] || x[16])? 5:x[15]? 4:x[14]? 3:c4? 2:c3? 1:0;
+<span class="ln">120</span>        a.grp=a.tier&gt;=5? 13:a.tier==4? 12:a.tier==3? 11:c4? 10:
+<span class="ln">121</span>            x[13]? 9:x[7]? 8:x[6]? 7:x[17]? 6:x[12]? 5:x[5]? 4:x[11]? 3:x[4]? 2:x[3]? 1:0;
+<span class="ln">122</span>        a.near=0;
+<span class="ln">123</span>        for(int j=2; j&lt;11; j++) a.near|=x[j];
+<span class="ln">124</span>        for(int t=0; t&lt;2; t++)
+<span class="ln">125</span>            for(int r=0; r&lt;2; r++)
+<span class="ln">126</span>                for(int j=0; j&lt;F; j++)
+<span class="ln">127</span>                    if(x[j])
+<span class="ln">128</span>                    {
+<span class="ln">129</span>                        a.pr[t][r]+=model.pLin[t][r*F+j]*x[j];
+<span class="ln">130</span>                        for(int h=0; h&lt;PH; h++) a.proj[t][r][h]+=model.pW1[t][r*F+j][h]*x[j];
+<span class="ln">131</span>                    }
+<span class="ln">...</span><span class="dim">// ......</span>
+<span class="ln">165</span>void change(int p,int s)
+<span class="ln">166</span>{
+<span class="ln">167</span>    hkey^=zob[s][p];
+<span class="ln">168</span>    stones+=board[p]? -1:1;
+<span class="ln">169</span>    board[p]^=s;
+<span class="ln">170</span>    for(auto [q,d,sh]:aff[p])
+<span class="ln">171</span>    {
+<span class="ln">172</span>        int old=code[q][d],now=old^(s&lt;&lt;sh);
+<span class="ln">173</span>        code[q][d]=now;
+<span class="ln">174</span>        for(int col=1; col&lt;=2; col++)
+<span class="ln">175</span>            id[col][q]+=pw[d]*(lut[col][now]-lut[col][old]);
+<span class="ln">176</span>    }
+<span class="ln">177</span>}
+<span class="ln">178</span>
+<span class="ln">179</span>struct Play
+<span class="ln">180</span>{
+<span class="ln">181</span>    int p,s;
+<span class="ln">182</span>    Play(int p,int s):p(p),s(s){change(p,s);}
+<span class="ln">183</span>    ~Play(){change(p,s);}
+<span class="ln">184</span>};</code></pre>
+        </div><div class="cpanel" id="m2">
+          <div class="cmeta"><strong>L194–L273 · evaluate()</strong><span>116 维特征 = 三圈层棋形(78) + 攻防重叠矩阵(16) + 三圈已落子(6) + 中心/进度(8) + 四象限集中度(4) + 急所 Max-Pooling(4)。用 nz[] 只遍历非零桶、lg[] 查表算 log1p，经 116→32→16→2 分黑白双头输出。</span></div>
+          <pre><code><span class="ln">194</span>float evaluate(int s)
+<span class="ln">195</span>{
+<span class="ln">196</span>    int cnt[100]{},nz[100],nnz=0,qMy[4]{},qOp[4]{};
+<span class="ln">197</span>    auto inc=[&amp;](int idx){if(!cnt[idx]++) nz[nnz++]=idx;};
+<span class="ln">198</span>    int op=3-s,act=0,cw0=0,cw1=0,tw0=0,tw1=0;
+<span class="ln">199</span>    int mxMy=0,mxOp=0,mxBoth=0,tMy=0,tOp=0;
+<span class="ln">200</span>    for(int p=0; p&lt;M; p++)
+<span class="ln">201</span>    {
+<span class="ln">202</span>        int rg=ring[p];
+<span class="ln">203</span>        if(board[p])
+<span class="ln">204</span>        {
+<span class="ln">205</span>            inc((board[p]==s? 94:97)+rg);
+<span class="ln">206</span>            continue;
+<span class="ln">207</span>        }
+<span class="ln">208</span>        const Pattern &amp;a=at(s,p),&amp;b=at(op,p);
+<span class="ln">209</span>        int ga=a.grp,gb=b.grp;
+<span class="ln">210</span>        if(!(ga|gb)) continue;
+<span class="ln">211</span>        act++;
+<span class="ln">212</span>        int cw=cen[p],qd=quad[p];
+<span class="ln">...</span><span class="dim">// ......</span>
+<span class="ln">225</span>        if(ga &amp;&amp; gb)
+<span class="ln">226</span>        {
+<span class="ln">227</span>            inc(78+(bkt(ga)-1)*4+(bkt(gb)-1));
+<span class="ln">228</span>            if(ga+gb&gt;mxBoth) mxBoth=ga+gb;
+<span class="ln">229</span>        }
+<span class="ln">230</span>    }
+<span class="ln">231</span>
+<span class="ln">232</span>    float h[H1],g[H2];
+<span class="ln">233</span>    copy_n(model.b1,H1,h);
+<span class="ln">234</span>    for(int k=0; k&lt;nnz; k++)
+<span class="ln">235</span>    {
+<span class="ln">236</span>        int i=nz[k];
+<span class="ln">237</span>        float xi=lg[cnt[i]];
+<span class="ln">238</span>        const float *row=model.w1[i];
+<span class="ln">239</span>        for(int j=0; j&lt;H1; j++) h[j]+=xi*row[j];
+<span class="ln">240</span>    }
+<span class="ln">241</span>
+<span class="ln">242</span>    int qMyMx=max({qMy[0],qMy[1],qMy[2],qMy[3]}),qMyMn=min({qMy[0],qMy[1],qMy[2],qMy[3]});
+<span class="ln">243</span>    int qOpMx=max({qOp[0],qOp[1],qOp[2],qOp[3]}),qOpMn=min({qOp[0],qOp[1],qOp[2],qOp[3]});
+<span class="ln">244</span>    float fr=(float)stones/M;
+<span class="ln">245</span>    float tail[16]={
+<span class="ln">246</span>        cw0/(22.0f*16.0f),cw1/(22.0f*16.0f),tw0/(22.0f*4.0f),tw1/(22.0f*4.0f),
+<span class="ln">247</span>        fr,fr*fr,s==1? 1.0f:0.0f,(float)act/M,
+<span class="ln">248</span>        qMyMx/16.0f,(qMyMx-qMyMn)/16.0f,qOpMx/16.0f,(qOpMx-qOpMn)/16.0f,
+<span class="ln">249</span>        mxMy/13.0f,mxOp/13.0f,mxBoth/26.0f,(tMy-tOp)/8.0f
+<span class="ln">250</span>    };
+<span class="ln">...</span><span class="dim">// ......</span>
+<span class="ln">259</span>    copy_n(model.b2,H2,g);
+<span class="ln">260</span>    for(int i=0; i&lt;H1; i++)
+<span class="ln">261</span>        if(h[i]&gt;0)
+<span class="ln">262</span>        {
+<span class="ln">263</span>            float hi=h[i];
+<span class="ln">264</span>            const float *row=model.w2[i];
+<span class="ln">265</span>            for(int j=0; j&lt;H2; j++) g[j]+=hi*row[j];
+<span class="ln">266</span>        }
+<span class="ln">267</span>
+<span class="ln">268</span>    int t=s-1;
+<span class="ln">269</span>    float res=model.b3[t];
+<span class="ln">270</span>    for(int j=0; j&lt;H2; j++)
+<span class="ln">271</span>        if(g[j]&gt;0) res+=g[j]*model.w3[j][t];
+<span class="ln">272</span>    return tanhf(res);
+<span class="ln">273</span>}</code></pre>
+        </div><div class="cpanel" id="m3">
+          <div class="cmeta"><strong>L275–L318 · policy()</strong><span>44 维线性直连 + 8 维 ReLU 残差。前 36 维单方特征在 init() 预先折算进 pat[k].pr 与 pat[k].proj，运行期 O(1) 查表；仅当 a.grp && b.grp（攻防重叠，约占 15% 空点）才算后 6 项交互分支。</span></div>
+          <pre><code><span class="ln">275</span>inline float policy(int s,int p)
+<span class="ln">276</span>{
+<span class="ln">277</span>    const Pattern &amp;a=at(s,p),&amp;b=at(3-s,p);
+<span class="ln">278</span>    int t=s-1;
+<span class="ln">279</span>    float cw=cen[p]*(1.0f/22.0f),cw2=cw*cw;
+<span class="ln">280</span>    float res=a.pr[t][0]+b.pr[t][1]+cw*model.pLin[t][36]+cw2*model.pLin[t][37];
+<span class="ln">281</span>    float u[PH];
+<span class="ln">282</span>    for(int h=0; h&lt;PH; h++)
+<span class="ln">283</span>        u[h]=model.pB1[t][h]+a.proj[t][0][h]+b.proj[t][1][h]
+<span class="ln">284</span>            +cw*model.pW1[t][36][h]+cw2*model.pW1[t][37][h];
+<span class="ln">285</span>    if(a.grp &amp;&amp; b.grp)
+<span class="ln">286</span>    {
+<span class="ln">287</span>        res+=model.pLin[t][38];
+<span class="ln">288</span>        for(int h=0; h&lt;PH; h++) u[h]+=model.pW1[t][38][h];
+<span class="ln">289</span>        if(a.tier)
+<span class="ln">290</span>        {
+<span class="ln">291</span>            res+=model.pLin[t][39];
+<span class="ln">292</span>            for(int h=0; h&lt;PH; h++) u[h]+=model.pW1[t][39][h];
+<span class="ln">293</span>        }
+<span class="ln">294</span>        if(b.tier)
+<span class="ln">295</span>        {
+<span class="ln">296</span>            res+=model.pLin[t][40];
+<span class="ln">297</span>            for(int h=0; h&lt;PH; h++) u[h]+=model.pW1[t][40][h];
+<span class="ln">298</span>        }
+<span class="ln">299</span>        if(a.tier &amp;&amp; b.tier)
+<span class="ln">300</span>        {
+<span class="ln">301</span>            res+=model.pLin[t][41];
+<span class="ln">302</span>            for(int h=0; h&lt;PH; h++) u[h]+=model.pW1[t][41][h];
+<span class="ln">303</span>            if(a.tier&gt;=2)
+<span class="ln">304</span>            {
+<span class="ln">305</span>                res+=model.pLin[t][42];
+<span class="ln">306</span>                for(int h=0; h&lt;PH; h++) u[h]+=model.pW1[t][42][h];
+<span class="ln">307</span>            }
+<span class="ln">308</span>            if(b.tier&gt;=2)
+<span class="ln">309</span>            {
+<span class="ln">310</span>                res+=model.pLin[t][43];
+<span class="ln">311</span>                for(int h=0; h&lt;PH; h++) u[h]+=model.pW1[t][43][h];
+<span class="ln">312</span>            }
+<span class="ln">313</span>        }
+<span class="ln">314</span>    }
+<span class="ln">315</span>    for(int h=0; h&lt;PH; h++)
+<span class="ln">316</span>        if(u[h]&gt;0) res+=u[h]*model.pW2[t][h];
+<span class="ln">317</span>    return res;
+<span class="ln">318</span>}</code></pre>
+        </div><div class="cpanel" id="m4">
+          <div class="cmeta"><strong>L320–L461 · Danger / defenses / vct()</strong><span>Danger 一次扫盘识别成五/必挡/双杀；defenses() 面对双杀只保留枢纽、成五端点与反冲四；vct() 是带 proofs 证明表的 AND/OR 搜索：攻方任选一手(OR)，守方必须所有应手皆败(AND)。</span></div>
+          <pre><code><span class="ln">410</span>int vct(int s,int dep)
+<span class="ln">411</span>{
+<span class="ln">412</span>    if(timeout()) return -1;
+<span class="ln">413</span>    uint64_t k=key_for(s);
+<span class="ln">414</span>    Proof &amp;e=proofs[k&amp;((1&lt;&lt;18)-1)];
+<span class="ln">415</span>    if(e.key==k &amp;&amp; e.dep&gt;0 &amp;&amp; (e.mv&gt;=0? e.dep&lt;=dep:e.dep&gt;=dep)) return e.mv;
+<span class="ln">416</span>
+<span class="ln">417</span>    Danger d(s);
+<span class="ln">418</span>    if(d.win&gt;=0) return d.win;
+<span class="ln">419</span>    if(d.blks&gt;1 || dep&lt;3) return -1;
+<span class="ln">420</span>    if(!d.blks &amp;&amp; d.fork&gt;=0) return d.fork;
+<span class="ln">421</span>    if(dep&lt;5) return -1;
+<span class="ln">...</span><span class="dim">// ......</span>
+<span class="ln">432</span>    for(int i=0; i&lt;atk.n; i++)
+<span class="ln">433</span>    {
+<span class="ln">434</span>        int p=atk.a[i].p;
+<span class="ln">435</span>        Play mv(p,s);
+<span class="ln">436</span>        Danger repd(3-s);
+<span class="ln">437</span>        if(repd.outcome()&lt;0) return p;
+<span class="ln">438</span>        if(repd.outcome()&gt;0 || (!repd.blks &amp;&amp; repd.efork&lt;0)) continue;
+<span class="ln">439</span>
+<span class="ln">440</span>        Cells mask=defenses(3-s,repd);
+<span class="ln">441</span>        List rep;
+<span class="ln">442</span>        for(int q=0; q&lt;M; q++)
+<span class="ln">443</span>            if(mask[q] &amp;&amp; !board[q]) rep.add(q,policy(3-s,q));
+<span class="ln">444</span>        rep.order(M);
+<span class="ln">445</span>
+<span class="ln">446</span>        bool ok=rep.n&gt;0;
+<span class="ln">447</span>        for(int j=0; j&lt;rep.n; j++)
+<span class="ln">448</span>        {
+<span class="ln">449</span>            Play blk(rep.a[j].p,3-s);
+<span class="ln">450</span>            if(vct(s,dep-2)&lt;0){ok=false; break;}
+<span class="ln">451</span>        }
+<span class="ln">452</span>        if(stopped) return -1;
+<span class="ln">453</span>        if(ok)
+<span class="ln">454</span>        {
+<span class="ln">455</span>            e={k,(int16_t)p,(int16_t)dep};
+<span class="ln">456</span>            return p;
+<span class="ln">457</span>        }
+<span class="ln">458</span>    }
+<span class="ln">459</span>    e={k,-1,(int16_t)dep};
+<span class="ln">460</span>    return -1;</code></pre>
+        </div><div class="cpanel" id="m5">
+          <div class="cmeta"><strong>L463–L653 · pvs / choose / solve</strong><span>cache[1<<19][2] 槽 0 深度优先、槽 1 总是替换；非强制节点用 near 跳过纯死格；choose() 按 10%进攻VCT + 5%探测 + 10%筛查 + 75%主力PVS 分配预算；solve() 按 81s 整局安全预算动态控时。</span></div>
+          <pre><code><span class="ln">463</span>struct Entry
+<span class="ln">464</span>{
+<span class="ln">465</span>    uint64_t key;
+<span class="ln">466</span>    int16_t val,mv,dep,flag;
+<span class="ln">467</span>}cache[1&lt;&lt;19][2];
+<span class="ln">468</span>
+<span class="ln">469</span>int pvs(int s,int dep,int ply,int alpha,int beta,int &amp;best)
+<span class="ln">470</span>{
+<span class="ln">471</span>    if(timeout() || stones==M) return 0;
+<span class="ln">472</span>    uint64_t k=key_for(s);
+<span class="ln">473</span>    Entry *buck=cache[k&amp;((1&lt;&lt;19)-1)];
+<span class="ln">474</span>    int hint=-1,orig=alpha;
+<span class="ln">475</span>    for(int i=0; i&lt;2; i++)
+<span class="ln">476</span>        if(buck[i].key==k &amp;&amp; buck[i].flag)
+<span class="ln">477</span>        {
+<span class="ln">478</span>            hint=buck[i].mv;
+<span class="ln">479</span>            if(ply &amp;&amp; buck[i].dep&gt;=dep)
+<span class="ln">480</span>            {
+<span class="ln">481</span>                int v=buck[i].val;
+<span class="ln">482</span>                if(v&gt;WIN-512) v-=ply;
+<span class="ln">483</span>                if(v&lt;-WIN+512) v+=ply;
+<span class="ln">484</span>                if(buck[i].flag==1 || (buck[i].flag==2 &amp;&amp; v&gt;=beta) || (buck[i].flag==3 &amp;&amp; v&lt;=alpha)) return v;
+<span class="ln">485</span>            }
+<span class="ln">486</span>            break;
+<span class="ln">487</span>        }
+<span class="ln">...</span><span class="dim">// ......</span>
+<span class="ln">500</span>    for(int p=0; p&lt;M; p++)
+<span class="ln">501</span>        if(!board[p] &amp;&amp; mask[p] &amp;&amp; (ply || !ban[p]))
+<span class="ln">502</span>        {
+<span class="ln">503</span>            if(ply &amp;&amp; !forced &amp;&amp; !(at(s,p).near|at(3-s,p).near) &amp;&amp; p!=hint) continue;
+<span class="ln">504</span>            float ord=policy(s,p)+min(hist[s][p],512)/256.0f;
+<span class="ln">505</span>            if(p==hint) ord+=30.0f;
+<span class="ln">506</span>            if(!ply) ord+=bonus[p];
+<span class="ln">507</span>            moves.add(p,ord);
+<span class="ln">508</span>        }
+<span class="ln">509</span>    if(!moves.n)
+<span class="ln">510</span>        for(int p=0; p&lt;M; p++)
+<span class="ln">511</span>            if(!board[p] &amp;&amp; mask[p] &amp;&amp; (ply || !ban[p])) moves.add(p,policy(s,p));
+<span class="ln">512</span>    if(!moves.n) return -WIN+ply+4;
+<span class="ln">513</span>    moves.order(!ply? 24:forced? M:dep&gt;=5? 14:10);
+<span class="ln">...</span><span class="dim">// ......</span>
+<span class="ln">584</span>    until(start+part(10));
+<span class="ln">585</span>    for(int dep:{5,9,13,17})
+<span class="ln">586</span>    {
+<span class="ln">587</span>        int atk=vct(s,dep);
+<span class="ln">588</span>        if(atk&gt;=0) return atk;
+<span class="ln">589</span>        if(stopped) break;
+<span class="ln">590</span>    }
+<span class="ln">591</span>    until(min(end,Clock::now()+part(5)));
+<span class="ln">592</span>    int th=-1;
+<span class="ln">593</span>    for(int dep:{5,9,13,17})
+<span class="ln">594</span>    {
+<span class="ln">595</span>        th=vct(3-s,dep);
+<span class="ln">596</span>        if(th&gt;=0 || stopped) break;
+<span class="ln">597</span>    }
+<span class="ln">598</span>    if(th&gt;=0)
+<span class="ln">599</span>    {
+<span class="ln">600</span>        bonus[th]+=2;
+<span class="ln">601</span>        Time stop=min(end,Clock::now()+part(10));
+<span class="ln">...</span><span class="dim">// ......</span>
+<span class="ln">624</span>    until(end);
+<span class="ln">625</span>    for(int dep=1; dep&lt;=30 &amp;&amp; !stopped; dep++)
+<span class="ln">626</span>    {
+<span class="ln">627</span>        int q=-1,v=pvs(s,dep,0,-WIN,WIN,q);
+<span class="ln">628</span>        if(stopped || q&lt;0) break;
+<span class="ln">629</span>        ans=q; searched=dep;
+<span class="ln">630</span>        if(v&gt;WIN-512 || Clock::now()&gt;=end) break;
+<span class="ln">631</span>    }
+<span class="ln">632</span>    return ans;
+<span class="ln">633</span>}
+<span class="ln">634</span>
+<span class="ln">635</span>void start_game()
+<span class="ln">636</span>{
+<span class="ln">637</span>    clear_board();
+<span class="ln">638</span>    change(66,1); change(65,2); change(77,1); change(78,2);
+<span class="ln">639</span>    spent=0;
+<span class="ln">640</span>    memset(cache,0,sizeof(cache));
+<span class="ln">641</span>    memset(proofs,0,sizeof(proofs));
+<span class="ln">642</span>}
+<span class="ln">643</span>
+<span class="ln">644</span>int solve()
+<span class="ln">645</span>{
+<span class="ln">646</span>    Time start=Clock::now();
+<span class="ln">647</span>    int left=(M-stones+1)/2;
+<span class="ln">648</span>    if(left&lt;=0) return -1;
+<span class="ln">649</span>    LL ms=clamp((81000-spent)/left,1LL,1450LL);
+<span class="ln">650</span>    int mv=choose(me,(int)ms);
+<span class="ln">651</span>    spent+=1+chrono::duration_cast&lt;chrono::milliseconds&gt;(Clock::now()-start).count();
+<span class="ln">652</span>    return mv;
+<span class="ln">653</span>}</code></pre>
+        </div>
+
+    <div class="jump-bar">
+      <span>VS Code 快捷跳行序列（Ctrl+G）：<code>17 → 73 → 165 → 194 → 275 → 320 → 410 → 463 → 560 → 644</code></span>
+      <span>
+        <a href="../submission/forgeV3.cpp">打开提交源码 ↗</a>
+        <a href="../submission/forgeV3_commented.cpp">打开带注释版 ↗</a>
+        <a href="ForgeV3详解.html">完整图解版 ↗</a>
+      </span>
+    </div>
+  </section>
+</div>
+
+<script>
+document.querySelectorAll('.ctab').forEach(btn => {
+  btn.onclick = () => {
+    document.querySelectorAll('.ctab').forEach(b => b.classList.remove('on'));
+    document.querySelectorAll('.cpanel').forEach(p => p.classList.remove('on'));
+    btn.classList.add('on');
+    document.getElementById(btn.dataset.id).classList.add('on');
+  };
+});
+</script>
+</body>
+</html>

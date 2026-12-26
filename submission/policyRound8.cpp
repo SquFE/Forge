@@ -1,6 +1,3 @@
-#if __has_include(<bits/stdc++.h>)
-#include<bits/stdc++.h>
-#else
 #include<algorithm>
 #include<array>
 #include<bitset>
@@ -11,7 +8,6 @@
 #include<functional>
 #include<utility>
 #include<vector>
-#endif
 #define pii pair<int,int>
 #define fi first
 #define se second
@@ -242,6 +238,11 @@ struct Rank
 	}
 };
 
+#ifdef CANDIDATE_EXPERIMENT
+vector<int> trial_candidates(int s,const Rank (&rank)[3][M]);
+extern int trial_rule, trial_width;
+#endif
+
 vector <int> candidates(int s)
 {
 	Rank rank[3][M]{};
@@ -257,6 +258,9 @@ vector <int> candidates(int s)
 				if(!v.reply[i] && ((v.three>>i)&1)) r.threes++;
 			}
 		}
+#ifdef CANDIDATE_EXPERIMENT
+	if(trial_rule) return trial_candidates(s,rank);
+#endif
 	array<int,5> key[M];
 	vector <int> moves;
 	for(int i=0; i<M; i++)
@@ -266,7 +270,11 @@ vector <int> candidates(int s)
 			key[i]={max(a,b),a,b,rank[s][i].score+rank[3-s][i].score,-i};
 			moves.push_back(i);
 		}
+#ifdef CANDIDATE_EXPERIMENT
+	int n=min<int>(trial_width,moves.size());
+#else
 	int n=min<int>(WIDTH,moves.size());
+#endif
 
 	partial_sort(moves.begin(),moves.begin()+n,moves.end(),[&](int x,int y){return key[x]>key[y];});
 

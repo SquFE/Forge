@@ -39,7 +39,7 @@ def forward(x, params):
     return h1, h2, np.tanh(h2 @ w3 + b3)
 
 
-def fit(train, valid, epochs, seed, initial=None, learning_rate=.001):
+def fit(train, valid, epochs, seed, initial=None, learning_rate=.001, on_epoch=None):
     x, y = train[:2]
     rng = np.random.default_rng(seed)
     params = []
@@ -76,6 +76,8 @@ def fit(train, valid, epochs, seed, initial=None, learning_rate=.001):
         if loss < best_loss:
             best_loss, best_epoch = loss, epoch
             best = [p.copy() for p in params]
+        if on_epoch is not None:
+            on_epoch(epoch, best_epoch, best)
         if epoch - best_epoch >= 10:
             break
     return best, best_epoch

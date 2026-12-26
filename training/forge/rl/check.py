@@ -11,10 +11,19 @@ def read(p):
     return [json.loads(line) for line in p.read_text().splitlines()]
 
 
-def train_check(name):
-    src=(OUT/name/'player.cpp').read_text()
-    with np.load(OUT/name/'3/model.npz') as f:
-        assert src==export([f[f'arr_{i}'] for i in range(7)],name=='white')
+def train_check(name,root=OUT,first=1,last=3):
+    continued=first>1
+    if continued:
+        cases=json.loads((root/'cases.json').read_text())['train'][:last-first+1]
+    else:
+        cases=json.loads((root/'train.json').read_text())
+    src=(root/name/'player.cpp').read_text()
+    with np.load(root/name/str(last)/'model.npz') as f:
+        if continued and name=='zero':
+            from residual import render
+            assert src==render([f[f'arr_{i}'] for i in range(10)])
+        else:
+            assert src==export([f[f'arr_{i}'] for i in range(7)],name=='white')
     src+='''
 extern "C" float predict(int s,float *logits) {
     us=s;
@@ -26,8 +35,8 @@ extern "C" float predict(int s,float *logits) {
         lib,_=compile_lib(src,tmp)
         lib.predict.restype=ct.c_float
         err=[]; ce={1:[],2:[]}
-        for r,seqs in enumerate(json.loads((OUT/'train.json').read_text()),1):
-            folder=OUT/name/str(r)
+        for r,seqs in enumerate(cases,first):
+            folder=root/name/str(r)
             games=read(folder/'games.jsonl')
             assert [g['opening'] for g in games]==seqs
             metrics=json.loads((folder/'metrics.json').read_text())
@@ -48,13 +57,14 @@ extern "C" float predict(int s,float *logits) {
                             t,pi=rest
                             assert abs(sum(pi.values())-1)<.0001
                             expected=.5*z+.3*v+.2*(t if t is not None else v)
-                        elif name=='value':
+                        elif name=='value' or (continued and name=='white'):
+                            assert name!='white' or s==2
                             expected=.99*v
                         else:
                             assert name!='white' or s==2
                             expected=z*.99**(len(seq)-1-j)
                         assert abs(y-expected)<2e-6
-                        if r==3 and g['valid']:
+                        if r==last and g['valid']:
                             logits=np.empty(144,'f')
                             err.append((lib.predict(s,ptr(logits))-y)**2)
                             if name=='zero':

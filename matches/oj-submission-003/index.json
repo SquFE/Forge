@@ -1,11 +1,61 @@
 {
   "submission": "http://192.168.180.56:18083/submission/6b10da4920ae56001320dbb6",
-  "snapshot_utc": "2026-12-03T03:40:25.317983+00:00",
-  "total_matches": 50,
+  "snapshot_utc": "2026-12-03T04:12:45.326830+00:00",
+  "total_matches": 54,
   "pending_matches": 1,
-  "pages": 1,
-  "matches_with_losses": 37,
+  "pages": 2,
+  "matches_with_losses": 41,
   "rounds": [
+    {
+      "id": "6b10ebc920ae56001320eb0a",
+      "round": 1,
+      "round_url": "http://192.168.180.56:18083/match/6b10ebc9ad8aa4d7757a2e61/round/6b10ebc920ae56001320eb0a",
+      "match_url": "http://192.168.180.56:18083/match/6b10ebc9ad8aa4d7757a2e61",
+      "match_status": "Running",
+      "opponent_submission": "http://192.168.180.56:18083/submission/6b10ebc720ae56001320eac9",
+      "own_slot": 1,
+      "side": 2
+    },
+    {
+      "id": "6b10e99720ae56001320e975",
+      "round": 1,
+      "round_url": "http://192.168.180.56:18083/match/6b10e997ad8aa4d77579b202/round/6b10e99720ae56001320e975",
+      "match_url": "http://192.168.180.56:18083/match/6b10e997ad8aa4d77579b202",
+      "match_status": "Lose",
+      "opponent_submission": "http://192.168.180.56:18083/submission/6b10e99420ae56001320e91c",
+      "own_slot": 1,
+      "side": 2
+    },
+    {
+      "id": "6b10e99720ae56001320e976",
+      "round": 2,
+      "round_url": "http://192.168.180.56:18083/match/6b10e997ad8aa4d77579b202/round/6b10e99720ae56001320e976",
+      "match_url": "http://192.168.180.56:18083/match/6b10e997ad8aa4d77579b202",
+      "match_status": "Lose",
+      "opponent_submission": "http://192.168.180.56:18083/submission/6b10e99420ae56001320e91c",
+      "own_slot": 1,
+      "side": 1
+    },
+    {
+      "id": "6b10e96120ae56001320e8b0",
+      "round": 1,
+      "round_url": "http://192.168.180.56:18083/match/6b10e961ad8aa4d775799cef/round/6b10e96120ae56001320e8b0",
+      "match_url": "http://192.168.180.56:18083/match/6b10e961ad8aa4d775799cef",
+      "match_status": "Draw",
+      "opponent_submission": "http://192.168.180.56:18083/submission/6b10e95e20ae56001320e877",
+      "own_slot": 1,
+      "side": 2
+    },
+    {
+      "id": "6b10e54920ae56001320e79f",
+      "round": 1,
+      "round_url": "http://192.168.180.56:18083/match/6b10e549ad8aa4d775793c47/round/6b10e54920ae56001320e79f",
+      "match_url": "http://192.168.180.56:18083/match/6b10e549ad8aa4d775793c47",
+      "match_status": "Draw",
+      "opponent_submission": "http://192.168.180.56:18083/submission/6b10e54720ae56001320e74e",
+      "own_slot": 1,
+      "side": 2
+    },
     {
       "id": "6b10e35220ae56001320e50d",
       "round": 1,

@@ -1,0 +1,592 @@
+{
+  "online_train": 4500,
+  "online_test": 500,
+  "oj_rounds": 59,
+  "oj_unique_training_traces": 28,
+  "oj_training_positions": 336,
+  "oj_held_rounds": 27,
+  "fit_rows": 4353,
+  "dev_rows": 483,
+  "black": {
+    "before": {
+      "mse": 0.024200156331062317,
+      "sign": 0.988
+    },
+    "after": {
+      "mse": 0.011706560850143433,
+      "sign": 0.996
+    },
+    "history": [
+      {
+        "through_epoch": 1,
+        "selected_epoch": 1,
+        "dev": {
+          "mse": 0.03797335550189018,
+          "sign": 0.9855072463768116
+        }
+      },
+      {
+        "through_epoch": 2,
+        "selected_epoch": 2,
+        "dev": {
+          "mse": 0.03472688049077988,
+          "sign": 0.989648033126294
+        }
+      },
+      {
+        "through_epoch": 3,
+        "selected_epoch": 3,
+        "dev": {
+          "mse": 0.03364776447415352,
+          "sign": 0.9875776397515528
+        }
+      },
+      {
+        "through_epoch": 4,
+        "selected_epoch": 4,
+        "dev": {
+          "mse": 0.03207520395517349,
+          "sign": 0.9917184265010351
+        }
+      },
+      {
+        "through_epoch": 5,
+        "selected_epoch": 5,
+        "dev": {
+          "mse": 0.03095988743007183,
+          "sign": 0.9917184265010351
+        }
+      }
+    ]
+  },
+  "white": {
+    "before": {
+      "mse": 0.021366922184824944,
+      "sign": 0.992
+    },
+    "after": {
+      "mse": 0.002585378708317876,
+      "sign": 1.0
+    },
+    "history": [
+      {
+        "through_epoch": 1,
+        "selected_epoch": 1,
+        "dev": {
+          "mse": 0.0318097360432148,
+          "sign": 0.9875776397515528
+        }
+      },
+      {
+        "through_epoch": 2,
+        "selected_epoch": 2,
+        "dev": {
+          "mse": 0.028737666085362434,
+          "sign": 0.989648033126294
+        }
+      },
+      {
+        "through_epoch": 3,
+        "selected_epoch": 3,
+        "dev": {
+          "mse": 0.025831064209342003,
+          "sign": 0.9917184265010351
+        }
+      },
+      {
+        "through_epoch": 4,
+        "selected_epoch": 4,
+        "dev": {
+          "mse": 0.024531422182917595,
+          "sign": 0.9917184265010351
+        }
+      },
+      {
+        "through_epoch": 5,
+        "selected_epoch": 5,
+        "dev": {
+          "mse": 0.02365216799080372,
+          "sign": 0.9917184265010351
+        }
+      }
+    ]
+  },
+  "checks": {
+    "frozen": {
+      "proof_point_hits": 500,
+      "opening_cases": [
+        {
+          "prefix": [
+            91,
+            26,
+            52,
+            55,
+            90,
+            103,
+            51
+          ],
+          "target": 40,
+          "in_candidates": false,
+          "selected": 89
+        },
+        {
+          "prefix": [
+            91,
+            26,
+            52,
+            55,
+            64,
+            51,
+            103
+          ],
+          "target": 92,
+          "in_candidates": false,
+          "selected": 76
+        }
+      ]
+    },
+    "original": {
+      "proof_point_hits": 500,
+      "opening_cases": [
+        {
+          "prefix": [
+            91,
+            26,
+            52,
+            55,
+            90,
+            103,
+            51
+          ],
+          "target": 40,
+          "in_candidates": false,
+          "selected": 89
+        },
+        {
+          "prefix": [
+            91,
+            26,
+            52,
+            55,
+            64,
+            51,
+            103
+          ],
+          "target": 92,
+          "in_candidates": false,
+          "selected": 76
+        }
+      ]
+    },
+    "defense": {
+      "proof_point_hits": 500,
+      "opening_cases": [
+        {
+          "prefix": [
+            91,
+            26,
+            52,
+            55,
+            90,
+            103,
+            51
+          ],
+          "target": 40,
+          "in_candidates": false,
+          "selected": 89
+        },
+        {
+          "prefix": [
+            91,
+            26,
+            52,
+            55,
+            64,
+            51,
+            103
+          ],
+          "target": 92,
+          "in_candidates": false,
+          "selected": 76
+        }
+      ]
+    },
+    "quota": {
+      "proof_point_hits": 500,
+      "opening_cases": [
+        {
+          "prefix": [
+            91,
+            26,
+            52,
+            55,
+            90,
+            103,
+            51
+          ],
+          "target": 40,
+          "in_candidates": false,
+          "selected": 92
+        },
+        {
+          "prefix": [
+            91,
+            26,
+            52,
+            55,
+            64,
+            51,
+            103
+          ],
+          "target": 92,
+          "in_candidates": false,
+          "selected": 76
+        }
+      ]
+    },
+    "pressure": {
+      "proof_point_hits": 500,
+      "opening_cases": [
+        {
+          "prefix": [
+            91,
+            26,
+            52,
+            55,
+            90,
+            103,
+            51
+          ],
+          "target": 40,
+          "in_candidates": false,
+          "selected": 92
+        },
+        {
+          "prefix": [
+            91,
+            26,
+            52,
+            55,
+            64,
+            51,
+            103
+          ],
+          "target": 92,
+          "in_candidates": false,
+          "selected": 40
+        }
+      ]
+    }
+  },
+  "configs": {
+    "original": [
+      0,
+      4,
+      8,
+      1
+    ],
+    "defense": [
+      1,
+      4,
+      12,
+      1
+    ],
+    "quota": [
+      2,
+      6,
+      8,
+      1
+    ],
+    "pressure": [
+      3,
+      6,
+      10,
+      1
+    ],
+    "defense_4x8": [
+      1,
+      4,
+      8,
+      1
+    ],
+    "quota_4x8": [
+      2,
+      4,
+      8,
+      1
+    ],
+    "pressure_4x8": [
+      3,
+      4,
+      8,
+      1
+    ],
+    "original_4x12": [
+      0,
+      4,
+      12,
+      1
+    ],
+    "original_6x8": [
+      0,
+      6,
+      8,
+      1
+    ],
+    "original_6x10": [
+      0,
+      6,
+      10,
+      1
+    ]
+  },
+  "opponent": [
+    0,
+    4,
+    8,
+    0
+  ],
+  "seed": 738133,
+  "pairs": 32,
+  "arena": {
+    "original": {
+      "counts": {
+        "loss": 32,
+        "win": 30,
+        "draw": 2
+      },
+      "by_side": {
+        "1": {
+          "win": 25,
+          "draw": 1,
+          "loss": 6
+        },
+        "2": {
+          "loss": 26,
+          "win": 5,
+          "draw": 1
+        }
+      },
+      "p95_ms": 1.1519999999999981,
+      "max_ms": 2.98,
+      "depths": {
+        "4": 715
+      }
+    },
+    "defense": {
+      "counts": {
+        "loss": 36,
+        "win": 24,
+        "draw": 4
+      },
+      "by_side": {
+        "1": {
+          "loss": 10,
+          "draw": 1,
+          "win": 21
+        },
+        "2": {
+          "loss": 26,
+          "win": 3,
+          "draw": 3
+        }
+      },
+      "p95_ms": 4.516999999999999,
+      "max_ms": 11.58,
+      "depths": {
+        "4": 887
+      }
+    },
+    "defense_4x8": {
+      "counts": {
+        "loss": 37,
+        "draw": 5,
+        "win": 22
+      },
+      "by_side": {
+        "1": {
+          "loss": 9,
+          "draw": 4,
+          "win": 19
+        },
+        "2": {
+          "loss": 28,
+          "win": 3,
+          "draw": 1
+        }
+      },
+      "p95_ms": 2.09,
+      "max_ms": 5.31,
+      "depths": {
+        "4": 846
+      }
+    },
+    "quota": {
+      "counts": {
+        "win": 34,
+        "loss": 25,
+        "draw": 5
+      },
+      "by_side": {
+        "1": {
+          "win": 29,
+          "draw": 1,
+          "loss": 2
+        },
+        "2": {
+          "win": 5,
+          "loss": 23,
+          "draw": 4
+        }
+      },
+      "p95_ms": 21.67699999999991,
+      "max_ms": 141.35,
+      "depths": {
+        "6": 870
+      }
+    },
+    "quota_4x8": {
+      "counts": {
+        "loss": 32,
+        "draw": 3,
+        "win": 29
+      },
+      "by_side": {
+        "1": {
+          "draw": 2,
+          "win": 25,
+          "loss": 5
+        },
+        "2": {
+          "loss": 27,
+          "draw": 1,
+          "win": 4
+        }
+      },
+      "p95_ms": 1.2704999999999995,
+      "max_ms": 5.07,
+      "depths": {
+        "4": 740
+      }
+    },
+    "pressure": {
+      "counts": {
+        "win": 35,
+        "loss": 22,
+        "draw": 7
+      },
+      "by_side": {
+        "1": {
+          "win": 27,
+          "loss": 1,
+          "draw": 4
+        },
+        "2": {
+          "loss": 21,
+          "win": 8,
+          "draw": 3
+        }
+      },
+      "p95_ms": 103.59,
+      "max_ms": 429.96,
+      "depths": {
+        "6": 971
+      }
+    },
+    "pressure_4x8": {
+      "counts": {
+        "win": 25,
+        "loss": 34,
+        "draw": 5
+      },
+      "by_side": {
+        "1": {
+          "win": 24,
+          "draw": 2,
+          "loss": 6
+        },
+        "2": {
+          "loss": 28,
+          "draw": 3,
+          "win": 1
+        }
+      },
+      "p95_ms": 2.617999999999997,
+      "max_ms": 7.62,
+      "depths": {
+        "4": 847
+      }
+    },
+    "original_4x12": {
+      "counts": {
+        "loss": 30,
+        "win": 29,
+        "draw": 5
+      },
+      "by_side": {
+        "1": {
+          "win": 24,
+          "draw": 2,
+          "loss": 6
+        },
+        "2": {
+          "loss": 24,
+          "win": 5,
+          "draw": 3
+        }
+      },
+      "p95_ms": 3.57,
+      "max_ms": 14.62,
+      "depths": {
+        "4": 796
+      }
+    },
+    "original_6x8": {
+      "counts": {
+        "win": 33,
+        "loss": 24,
+        "draw": 7
+      },
+      "by_side": {
+        "1": {
+          "win": 27,
+          "draw": 3,
+          "loss": 2
+        },
+        "2": {
+          "win": 6,
+          "loss": 22,
+          "draw": 4
+        }
+      },
+      "p95_ms": 33.703999999999944,
+      "max_ms": 137.71,
+      "depths": {
+        "6": 990
+      }
+    },
+    "original_6x10": {
+      "counts": {
+        "win": 38,
+        "loss": 23,
+        "draw": 3
+      },
+      "by_side": {
+        "1": {
+          "win": 30,
+          "draw": 2
+        },
+        "2": {
+          "loss": 23,
+          "win": 8,
+          "draw": 1
+        }
+      },
+      "p95_ms": 38.605999999999995,
+      "max_ms": 441.26,
+      "depths": {
+        "6": 773
+      }
+    }
+  }
+}

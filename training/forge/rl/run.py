@@ -92,7 +92,7 @@ def collect(lib,cases,mode,teacher,rng):
                         q=int(rng.choice(144,p=pi))
                     teacher.move(seq,3000)
                     t=teacher.evaluation
-                    if t:
+                    if t and t!='VAL_NONE':
                         teach=(1 if t.startswith('+') else -1) if 'M' in t else float(np.tanh(int(t)/400))
                 if mode!='white' or s==2:
                     records.append((len(seq),s,x,a,mask,pi,estimate,teach))

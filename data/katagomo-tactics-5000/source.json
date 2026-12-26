@@ -1,0 +1,23 @@
+{
+  "url": "https://modelscope.cn/datasets/sigmoid/katago-gomoku-distill-2025.5",
+  "revision": "e4d2d45d3dfd26aee1f7a5a1d7e847f0ff918d3f",
+  "sha256": {
+    "fs15x_label28b/train/data0.npz": "6d2e9bd3397c5d0ae5838f638c0772fd81da33f10988a785b4118ef256c0f2fc",
+    "fs15x_label28b/train/data10.npz": "1d5eccee925219b9a75bf3539d6274d520640a977ce6c8c1068e026055114318",
+    "fs15x_label28b/train/data1.npz": "bcab596184b8a7a74411afbbb2f6f3df66192f65b38ab592afbbd446fe1a2422",
+    "fs15x_label28b/train/data1001.npz": "e0a66244e7476bd919ab092408759fff5ae8159bc1503d2f8a6a5ad645f5dffa",
+    "fs15x_label28b/train/data1002.npz": "c2fd8b92372c2310f721bc5bb25a7fc907424c14ab1c025b69a1492d7fb75562",
+    "fs15x_label28b/train/data1003.npz": "4076055ae5f44dd72c890ab3d521c520a342c0aea6eaa51125fc0201ec42ee0e",
+    "fs15x_label28b/train/data1004.npz": "c4b0a39b26ff12a662b8c701f4ecf000e0d20e2fc180a34ab54b6890616ddaed",
+    "fs15x_label28b/train/data1006.npz": "dacf79db60f5b8b836af9bc95d41e3307a2831a1b5f04952c1d5b989722a2949",
+    "fs15x_label28b/train/data1007.npz": "0f8c50a6e4562bcf15a513d09734b0e1d80ccac79b1884386afed4b34e529ae7",
+    "fs15x_label28b/train/data1008.npz": "21e24d08ec7bc6f3c64b1d3efc655554564d59be88268b6e304517420406768f",
+    "fs15x_label28b/train/data1009.npz": "a62bcfbf776d00379e0dd6fb91576dd1d90b48b5e149f5d33cbac53abcca012b",
+    "fs15x_label28b/train/data101.npz": "5b93e8577a4ec0d3117d85c5bba5c3c2f2b3ae83d7e8a3f74cc667f7ca87f16c",
+    "fs15x_label28b/train/data1011.npz": "1cd882748c6b3237d09273280a0cc59b4bb30fbc5674a991c9c3e4b7c30e9f98",
+    "fs15x_label28b/train/data1012.npz": "20e973cf633a63599c8761ee62a5d6cdd0478eb72a3271e308243305f9975767"
+  },
+  "format": "board: row-major 0 empty, 1 black, 2 white; side inferred from alternating stone counts; z from side to move. proof_points: all own immediate winning cells (+1), or all opponent immediate winning cells with no own immediate win (-1). Locations encoded as row*12+column. crop: zero-based top-left [row,column] in source 15x15. source_row: zero-based NPZ row. All stones retained. Freestyle, no fixed opening filter. D4 duplicates excluded across both splits.",
+  "train": 4500,
+  "valid": 500
+}

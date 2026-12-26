@@ -1,0 +1,126 @@
+<style>
+#rl-results,#rl-learning,#forge,#ideas,#rates,#white-study,#replay{scroll-margin-top:62px}
+#forge{--forest:#174c40;--muted:#52685d;--edge:#d8e1d8;--paper:#fffefa;color:#203c33;line-height:1.65;margin-bottom:24px}
+#forge p,#forge h2,#forge h3{margin:0}
+#forge h2{font-size:22px;line-height:1.45}
+#forge h3{font-size:17px;line-height:1.5}
+#forge small{display:block;font-size:12px;color:var(--muted);font-weight:400}
+#forge button{cursor:pointer;font:inherit;font-size:14px;border-radius:6px;padding:6px 12px;background:transparent;color:var(--forest);border:1px solid var(--edge)}
+#forge button:hover{background:#e7efe9}
+#forge button:focus-visible{outline:3px solid #b07a31;outline-offset:3px}
+#forge .fg-hero{background:#153f35;color:#fffdf7;border-radius:14px;padding:26px 30px;display:grid;grid-template-columns:1.15fr 1fr;gap:28px;align-items:center}
+#forge .fg-hero h2{font-size:clamp(23px,2.3vw,30px);letter-spacing:.02em;margin:6px 0}
+#forge .fg-hero p{color:#d6e5dc;font-size:14px}
+#forge .fg-hero a{color:#f1d498;text-decoration:none}
+#forge .fg-kicker{font:600 12px/1.5 ui-monospace,monospace;color:#efce89;letter-spacing:.1em}
+#forge .fg-numbers{display:grid;grid-template-columns:1fr 1fr;gap:12px;border-left:1px solid #527467;padding-left:28px}
+#forge .fg-numbers b{font:600 clamp(28px,3.3vw,40px)/1.3 -apple-system,sans-serif;font-variant-numeric:tabular-nums}
+#forge .fg-numbers span{display:block;font-size:13px;color:#d6e5dc}
+#forge .fg-numbers div+div b{color:#efce89}
+#forge .fg-box{padding:21px 24px;background:var(--paper);border:1px solid var(--edge);border-radius:12px;margin:16px 0}
+#forge .fg-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#forge .fg-switch{display:flex;gap:4px;flex-wrap:wrap}
+#forge .fg-switch button{border:0;padding:7px 11px}
+#forge button[aria-pressed=true]{background:var(--forest);color:white}
+#forge .fg-set>p,#forge .fg-def{font-size:13px;color:var(--muted);margin:10px 0 0}
+#forge .fg-scroll{overflow:auto}
+#forge table{width:100%;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:14px;margin-top:10px}
+#forge th,#forge td{text-align:right;vertical-align:middle;border-bottom:1px solid #e4e8e1;padding:9px 11px;font-weight:400}
+#forge th:first-child{text-align:left;padding-left:2px}
+#forge thead th{font-size:13px;color:var(--muted);background:#f0f4ed}
+#forge thead th:first-child{padding-left:9px}
+#forge tbody th{font-weight:550;color:#243c31;font-size:14px}
+#forge tbody tr:hover{background:#f4f7f1}
+#forge .fg-track{display:block;height:5px;margin-top:5px;width:86px;background:#e2e9e1;border-radius:4px;overflow:hidden;margin-left:auto}
+#forge .fg-track i{display:block;height:100%;background:#32806a}
+#forge td:nth-child(2) strong{font-size:18px;color:var(--forest)}
+#forge td button{font-size:13px;border:0;padding:4px}
+#forge .fg-result{color:#204e3e;background:#edf4ed;padding:10px 12px;border-left:3px solid #4d826c;font-size:14px}
+#forge .fg-ideas{display:grid;grid-template-columns:1fr 1fr;gap:0 30px}
+#forge .fg-ideas article{margin-top:16px;padding-top:14px;border-top:1px solid var(--edge)}
+#forge .fg-ideas article p,#forge .fg-case p{margin-top:7px;font-size:14px}
+#forge .fg-ideas article small{font-size:13px;margin-top:8px;color:#815923}
+#forge .fg-num{font:600 13px ui-monospace,monospace;color:#367564;margin-right:9px}
+#forge .fg-case{display:grid;grid-template-columns:minmax(170px,230px) 1fr;gap:28px;align-items:center}
+#forge .fg-board{background:#eacc94;position:relative;isolation:isolate;display:grid;grid-template-columns:repeat(12,1fr);grid-template-rows:repeat(12,1fr);width:100%;aspect-ratio:1;padding:4%;border-radius:8px}
+#forge .fg-board:before{position:absolute;content:"";inset:7.84%;background:linear-gradient(#937040 1px,transparent 1px) 0 0/100% calc(100% / 11),linear-gradient(90deg,#937040 1px,transparent 1px) 0 0/calc(100% / 11) 100%;border-right:1px solid #937040;border-bottom:1px solid #937040;z-index:-1}
+#forge .fg-board b{border-radius:50%;margin:3%;display:grid;place-items:center;font:600 10px/1 sans-serif;box-shadow:0 1px 2px #0004}
+#forge .fg-board .black{color:white;background:#232b28}
+#forge .fg-board .white{color:#23312a;background:#fffefa}
+#forge .fg-board .latest{outline:2px solid #b03e24;color:#982e1d}
+#forge .fg-case button{margin-top:14px;background:var(--forest);color:white}
+#forge .fg-case button:hover{background:#286956}
+#forge .fg-links{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;margin:12px 0}
+#forge .fg-links a{color:#265b4a}
+#forge .fg-more{display:none}
+#forge .fg-routes article{border-top:1px solid var(--edge);padding:12px 0 4px;margin-top:10px}
+#forge .fg-routes p{font-size:14px;margin:4px 0}
+#forge .fg-routes article b{color:var(--forest)}
+#forge .fg-routes article span{display:inline-block}
+#forge .fg-routes small{font-size:13px;color:#815923}
+@media(max-width:740px){
+#forge .fg-more{display:inline}
+#forge .fg-hero,#forge .fg-ideas,#forge .fg-case{grid-template-columns:1fr;gap:12px}
+#forge .fg-box,#forge .fg-hero{padding:15px}
+#forge .fg-numbers{border-left:0;border-top:1px solid #527467;padding:10px 0 0}
+#forge .fg-switch button{padding:5px 8px;font-size:13px}
+#forge .fg-board{width:205px;margin:auto}
+#forge .fg-scroll table{font-size:13px}
+#forge .fg-scroll th,#forge .fg-scroll td{padding:7px 6px}
+#forge .fg-scroll tr th:first-child{position:sticky;left:0;background:var(--paper);max-width:114px;white-space:normal;min-width:92px;font-size:13px}
+#forge .fg-track{width:52px}
+}
+@media print{#forge .fg-set[hidden]{display:block!important}#forge button,nav.toc{display:none}#forge .fg-scroll{overflow:visible}#forge .fg-set{break-inside:avoid}#forge .fg-hero{print-color-adjust:exact}}
+</style>
+<section id="forge">
+<div class="fg-hero"><div><div class="fg-kicker">12 × 12　/　2026.12.14</div>
+<h2>Forge 的优势主要在黑棋</h2>
+<p>普通组对旧 PNS/VCT 胜率 {{PNS}}，对 Rapfi 胜率 {{RIVAL}}。两个对手各打 50 局，下一步优先研究白棋如何守住开局。</p></div>
+<div class="fg-numbers"><div><span>普通组对 Rapfi · 执黑胜率</span><b>{{BLACK}}</b></div><div><span>普通组对 Rapfi · 执白胜率</span><b>{{WHITE}}</b></div></div></div>
+<div class="fg-box" id="rates">
+<div class="fg-head"><h2>换色实战胜率</h2><div class="fg-switch" role="group" aria-label="选择测试组">{{TABS}}</div></div>
+{{PANELS}}
+<p class="fg-def">胜率只计赢的局数，得分率把和棋计作半胜。三项数字依次为胜、和、负。<span class="fg-more">向左滑动表格看完整战绩和回放。</span>Rapfi 使用单线程经典模型 model260809，节点数与用时不能直接换算。</p>
+</div>
+<div class="fg-box" id="ideas"><h2>Forge 怎么选出下一手</h2>
+<div class="fg-ideas">
+<article><h3><span class="fg-num">01</span>分色策略，先挑值得算的点</h3>
+<p>每个空点沿横、竖和两条斜线各看九格，记录落子能形成的活三、冲四和交叉威胁。黑白各学一套排序，白棋只用轮到白方的局面学习，目标是把 Rapfi 会走的点排到前面。</p>
+<small>白棋用 {{TRAIN}} 个局面训练。在 {{VALID}} 个验证局面中，首选命中 Rapfi 的比例为 {{TOP1}}，前八覆盖 {{TOP8}}。这两项衡量选点。</small></article>
+<article><h3><span class="fg-num">02</span>VCT，逐一检查对手能否反击</h3>
+<p>先找连续威胁。攻击方只要找到一条成立的路线，防守方却要逐一检查堵点和反冲四。只要对手有一招能化解，这条路线就不能判作必胜。搜索超时也保留未知状态。</p>
+<small>完整版本对关闭 VCT 的版本为 {{VCT}}。短时对局里，算杀占用的时间可能挤压主搜索。</small></article>
+<article><h3><span class="fg-num">03</span>PUCT，把搜索机会分给不同路线</h3>
+<p>优先探索策略看好的落点，同时给试得少的分支机会。回传时既看平均表现，也考虑对手最强的反击。如果排在前面的走法都输，就扩大候选范围，继续找防点。</p>
+<small>完整版本对关闭 PUCT 的版本为 {{PUCT}}。两者接近，暂时看不出稳定优势。</small></article>
+<article><h3><span class="fg-num">04</span>PVS，算清对方最强的应手</h3>
+<p>主搜索先算最看好的一步，再快速检查其他走法能否超过它。发现更好的候选就完整重搜。相同棋局复用已算过的结果，遇到唯一挡五继续往下算。时间不足时用上一层的答案。</p>
+<small>旧 PNS/VCT 也使用 PVS。新旧版本还同时更换了棋形、训练和开局表，整机胜率不能单独归功于 PVS。</small></article>
+</div></div>
+<div id="white-study" class="fg-box fg-case">{{BOARD}}<div><h2>白棋下一步该研究哪一手？</h2>
+<p>旧版 OJ 的 {{LOSSES}} 盘败谱中，{{FREQ}} 盘以黑 52、白 91 开始。Forge 改走白 53。两次课程开局对 Rapfi 执白，前十手仍然完全相同，都在第 27 手落败。</p>
+<p>图中红圈是白方第六手 41，坐标为（3，5）。开局表在这里选了 41，另两种候选 64、76 也曾被 Rapfi 判断有杀。值得从第五手后的同一局面换着比较，找出能拖住黑棋进攻的变化。</p>
+<button data-game="{{GROUP}}" data-index="{{GAME}}" data-ply="6">从第六手回看这盘棋 →</button>
+<small>无编号棋子为中央预置四子，编号从黑棋第一手开始。位置编码为 12 × 行 + 列，行列从 0 起。</small></div></div>
+<div class="fg-box fg-routes" id="routes"><h2>三种独立算法，哪些值得继续试？</h2>
+<p>12 月 5 日的三组实验都对阵原排序 6×10，各打 24 个开局并换色。下面的胜率可以在三者之间比较。Forge 换了对手和时限，单独看上方的实战表。</p>
+{{ROUTES}}</div>
+<div class="fg-links"><a href="submission/forge.cpp">Forge 单文件源码</a><a href="training/forge/README.md">实验报告</a><a href="training/forge/metrics.json">训练指标</a><a href="matches/forge/paired.jsonl">普通组原始棋谱</a><a href="#replay">全部回放 ↓</a></div></section>
+<script>
+(() => {
+ const root=document.getElementById('forge');
+ root.querySelectorAll('.fg-switch').forEach(group=>{
+ const switches=group.querySelectorAll('button');
+ switches.forEach(button=>button.addEventListener('click',()=>{
+   switches.forEach(item=>{
+     item.setAttribute('aria-pressed',String(item===button));
+     document.getElementById(item.getAttribute('aria-controls')).hidden=item!==button;
+   });
+ }));
+ });
+ root.querySelectorAll('button[data-game]').forEach(b=>b.addEventListener('click',()=>{
+   window.openForgeReplay(+b.dataset.game,+b.dataset.index||0,+b.dataset.ply||0);
+   document.getElementById('replay').scrollIntoView({block:'start'});
+ }));
+})();
+</script>
