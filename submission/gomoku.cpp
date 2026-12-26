@@ -1,554 +1,1197 @@
-#include <algorithm>
-#include <array>
-#include <chrono>
-#include <cstdlib>
-#include <cstdint>
-#include <iostream>
-#include <limits>
-#include <sstream>
-#include <string>
-#include <unordered_map>
-#include <utility>
-#include <vector>
-
+/*
+ * chessplay 12x12 Gomoku engine
+ *
+ * This revision integrates the compact Forge v3 engine from
+ * https://github.com/SquFE/Forge, adapted for the local chessplay build.
+ * The integrated components are documented in FORGE_ADAPTATION.md.
+ */
+#include<algorithm>
+#include<array>
+#include<bitset>
+#include<chrono>
+#include<cmath>
+#include<cstdint>
+#include<cstdio>
+#include<cstring>
+#include<vector>
+#define LL long long
 using namespace std;
 
-class chessplay {
-    static constexpr int N = 12;
-    static constexpr int EMPTY = 0;
-    static constexpr int BLACK = 1;
-    static constexpr int WHITE = 2;
-    static constexpr int INF = 1000000000;
-    static constexpr int WIN = 100000000;
-    using Clock = chrono::steady_clock;
-    using Board = array<array<int, N>, N>;
-    struct TTEntry {
-        int depth;
-        int value;
-        int bestX;
-        int bestY;
-    };
+using Clock=chrono::steady_clock;
+using Time=Clock::time_point;
+using Cells=bitset<144>;
 
-    Board board{};
-    int me = BLACK;
-    int enemy = WHITE;
-    int moveCount = 0;
-    Clock::time_point deadline{};
-    bool timedOut = false;
-    unordered_map<uint64_t, TTEntry> transposition;
-    vector<pair<int, int>> moveHistory;
-    int history[3][N][N]{};
-    const int directions[4][2] = {{1, 0}, {0, 1}, {1, 1}, {1, -1}};
+const int N=12,M=N*N,K=11*11*11*11,F=18;
+const int WIN=30000,LIMIT=64,H1=32,H2=16,PH=8;
+const int dx[]={0,1,1,1},dy[]={1,0,1,-1};
+const int pw[]={1,11,121,1331};
+const uint64_t turnKey=0x69954ca51a47d42bULL;
 
-    bool inside(int x, int y) const {
-        return x >= 0 && x < N && y >= 0 && y < N;
-    }
+struct Model
+{
+	float pLin[2][44],pW1[2][44][PH],pB1[2][PH],pW2[2][PH];
+	float w1[116][H1],b1[H1],w2[H1][H2],b2[H2],w3[H2][2],b3[2];
+};
+extern const Model model;
 
-    bool timeUp() {
-        if (Clock::now() >= deadline) {
-            timedOut = true;
-            return true;
-        }
-        return false;
-    }
+struct Opening
+{
+	uint64_t key;
+	int move;
+};
+extern const Opening book[1301];
 
-    int countLine(int x, int y, int dx, int dy, int color) const {
-        int total = 1;
-        for (int sign : {-1, 1}) {
-            int nx = x + sign * dx, ny = y + sign * dy;
-            while (inside(nx, ny) && board[nx][ny] == color) {
-                ++total;
-                nx += sign * dx;
-                ny += sign * dy;
-            }
-        }
-        return total;
-    }
-
-    bool winAt(int x, int y, int color) const {
-        if (!inside(x, y) || board[x][y] != color) return false;
-        for (const auto &d : directions)
-            if (countLine(x, y, d[0], d[1], color) >= 5) return true;
-        return false;
-    }
-
-    bool legalMove(int x, int y, int color) const {
-        (void)color;
-        return inside(x, y) && board[x][y] == EMPTY;
-    }
-
-    int patternValue(int length, int ends) const {
-        if (length >= 5) return 100000000;
-        if (length == 4) return ends == 2 ? 5000000 : (ends == 1 ? 500000 : 0);
-        if (length == 3) return ends == 2 ? 100000 : (ends == 1 ? 10000 : 0);
-        if (length == 2) return ends == 2 ? 2000 : (ends == 1 ? 200 : 0);
-        return length == 1 && ends == 2 ? 20 : 0;
-    }
-
-    int openEnds(int x, int y, int dx, int dy, int color) const {
-        int result = 0;
-        for (int sign : {-1, 1}) {
-            int nx = x + sign * dx, ny = y + sign * dy;
-            while (inside(nx, ny) && board[nx][ny] == color) {
-                nx += sign * dx;
-                ny += sign * dy;
-            }
-            if (inside(nx, ny) && board[nx][ny] == EMPTY) ++result;
-        }
-        return result;
-    }
-
-    int pointScore(int x, int y, int color) const {
-        int score = 0;
-        for (const auto &d : directions) {
-            int length = countLine(x, y, d[0], d[1], color);
-            score += patternValue(length, openEnds(x, y, d[0], d[1], color));
-        }
-        return score;
-    }
-
-    int forkBonus(int x, int y, int color) const {
-        int openThrees = 0;
-        int openFours = 0;
-        for (const auto &d : directions) {
-            int length = countLine(x, y, d[0], d[1], color);
-            int ends = openEnds(x, y, d[0], d[1], color);
-            if (length == 4 && ends > 0) ++openFours;
-            if (length == 3 && ends == 2) ++openThrees;
-        }
-        int bonus = openFours * 6000000;
-        if (openThrees >= 2) bonus += 4000000;
-        return bonus + openThrees * 50000;
-    }
-
-    int threatCount(int color) {
-        int total = 0;
-        auto moves = candidates();
-        for (auto [x, y] : moves) {
-            if (board[x][y] != EMPTY) continue;
-            board[x][y] = color;
-            int score = pointScore(x, y, color) + forkBonus(x, y, color);
-            if (winAt(x, y, color)) total += 3;
-            else if (score >= 500000) total += 2;
-            else if (score >= 100000) ++total;
-            board[x][y] = EMPTY;
-            if (total >= 3) return total;
-        }
-        return total;
-    }
-
-    int localScore(int color) const {
-        int total = 0;
-        for (int x = 0; x < N; ++x) {
-            for (int y = 0; y < N; ++y) {
-                if (board[x][y] != color) continue;
-                for (const auto &d : directions) {
-                    int px = x - d[0], py = y - d[1];
-                    if (inside(px, py) && board[px][py] == color) continue;
-                    int len = 1;
-                    int nx = x + d[0], ny = y + d[1];
-                    while (inside(nx, ny) && board[nx][ny] == color) {
-                        ++len;
-                        nx += d[0];
-                        ny += d[1];
-                    }
-                    int ends = 0;
-                    if (inside(px, py) && board[px][py] == EMPTY) ++ends;
-                    if (inside(nx, ny) && board[nx][ny] == EMPTY) ++ends;
-                    total += patternValue(len, ends);
-                }
-            }
-        }
-        return total;
-    }
-
-    int windowScore(int color) const {
-        int total = 0;
-        for (int x = 0; x < N; ++x) for (int y = 0; y < N; ++y) {
-            for (const auto &d : directions) {
-                int ex = x + 4 * d[0], ey = y + 4 * d[1];
-                if (!inside(ex, ey)) continue;
-                int own = 0, other = 0;
-                for (int k = 0; k < 5; ++k) {
-                    int value = board[x + k * d[0]][y + k * d[1]];
-                    if (value == color) ++own;
-                    else if (value != EMPTY) ++other;
-                }
-                if (other != 0) continue;
-                if (own == 5) total += WIN;
-                else if (own == 4) total += 2500000;
-                else if (own == 3) total += 60000;
-                else if (own == 2) total += 1200;
-            }
-        }
-        return total;
-    }
-
-    int evaluate() {
-        int mine = localScore(me) + windowScore(me);
-        int theirs = localScore(enemy) + windowScore(enemy);
-        int myThreats = threatCount(me);
-        int enemyThreats = threatCount(enemy);
-        if (theirs >= WIN / 2) return -WIN / 2;
-        if (mine >= WIN / 2) return WIN / 2;
-        if (enemyThreats >= 3) return -WIN / 3;
-        int center = 0;
-        for (int x = 0; x < N; ++x) for (int y = 0; y < N; ++y) {
-            if (board[x][y] == me) center += 12 - abs(x - 5) - abs(y - 5);
-            else if (board[x][y] == enemy) center -= 12 - abs(x - 5) - abs(y - 5);
-        }
-        return mine - theirs + center + myThreats * 180000 - enemyThreats * 260000;
-    }
-
-    bool hasNeighbor(int x, int y, int radius = 2) const {
-        for (int dx = -radius; dx <= radius; ++dx)
-            for (int dy = -radius; dy <= radius; ++dy)
-                if ((dx || dy) && inside(x + dx, y + dy) && board[x + dx][y + dy] != EMPTY)
-                    return true;
-        return false;
-    }
-
-    bool initialPosition() const {
-        for (int x = 0; x < N; ++x) for (int y = 0; y < N; ++y) {
-            int expected = EMPTY;
-            if (x == 5 && y == 5) expected = WHITE;
-            if (x == 5 && y == 6) expected = BLACK;
-            if (x == 6 && y == 5) expected = BLACK;
-            if (x == 6 && y == 6) expected = WHITE;
-            if (board[x][y] != expected) return false;
-        }
-        return true;
-    }
-
-    uint64_t boardHash(int side) const {
-        uint64_t hash = 1469598103934665603ULL;
-        for (int x = 0; x < N; ++x) {
-            for (int y = 0; y < N; ++y) {
-                hash ^= static_cast<uint64_t>(board[x][y] + 3 * (x * N + y + 1));
-                hash *= 1099511628211ULL;
-            }
-        }
-        hash ^= static_cast<uint64_t>(side * 0x9e3779b9U);
-        return hash;
-    }
-
-    int movePriority(int x, int y) {
-        board[x][y] = me;
-        int attack = pointScore(x, y, me) + forkBonus(x, y, me);
-        board[x][y] = enemy;
-        int defense = pointScore(x, y, enemy) + forkBonus(x, y, enemy);
-        board[x][y] = EMPTY;
-        int center = 30 - 2 * (abs(x - 5) + abs(y - 5));
-        int book = 0;
-        const pair<int, int> bookLines[][4] = {
-            {{4, 5}, {4, 6}, {3, 5}, {3, 6}},
-            {{5, 4}, {6, 4}, {5, 3}, {6, 3}},
-            {{4, 4}, {4, 7}, {3, 4}, {3, 7}},
-            {{7, 7}, {7, 4}, {8, 7}, {8, 4}},
-            {{4, 7}, {7, 4}, {3, 8}, {8, 3}},
-            {{6, 7}, {7, 6}, {6, 8}, {7, 8}}
-        };
-        int step = static_cast<int>(moveHistory.size()) - 4;
-        if (step >= 0 && step < 4) {
-            for (const auto &line : bookLines) {
-                bool prefixMatches = true;
-                for (int i = 0; i < step; ++i)
-                    if (moveHistory[4 + i] != line[i]) prefixMatches = false;
-                if (prefixMatches && line[step].first == x && line[step].second == y)
-                    book = 2400;
-            }
-        }
-        return max(attack * 2, defense * 4) + center + book + history[me][x][y] / 8;
-    }
-
-    vector<pair<int, int>> candidates() {
-        vector<pair<int, int>> result;
-        bool any = false;
-        for (int x = 0; x < N; ++x) for (int y = 0; y < N; ++y)
-            if (board[x][y] != EMPTY) any = true;
-        if (!any) return {{5, 5}};
-        for (int x = 0; x < N; ++x) for (int y = 0; y < N; ++y)
-            if (board[x][y] == EMPTY && hasNeighbor(x, y)) result.push_back({x, y});
-        if (result.empty()) {
-            for (int x = 0; x < N; ++x) for (int y = 0; y < N; ++y)
-                if (board[x][y] == EMPTY) result.push_back({x, y});
-        }
-        sort(result.begin(), result.end(), [&](const auto &a, const auto &b) {
-            return movePriority(a.first, a.second) > movePriority(b.first, b.second);
-        });
-        if (result.size() > 30) {
-            vector<pair<int, int>> important(result.begin(), result.begin() + 30);
-            for (size_t i = 30; i < result.size() && important.size() < 38; ++i) {
-                int x = result[i].first, y = result[i].second;
-                board[x][y] = me;
-                int attack = pointScore(x, y, me);
-                board[x][y] = enemy;
-                int defense = pointScore(x, y, enemy);
-                board[x][y] = EMPTY;
-                if (attack >= 100000 || defense >= 100000)
-                    important.push_back({x, y});
-            }
-            result.swap(important);
-        }
-        return result;
-    }
-
-    vector<pair<int, int>> forcingMoves(int color) {
-        vector<pair<int, int>> result;
-        auto moves = candidates();
-        for (auto [x, y] : moves) {
-            board[x][y] = color;
-            int score = pointScore(x, y, color) + forkBonus(x, y, color);
-            bool forcing = winAt(x, y, color) || score >= 100000;
-            board[x][y] = EMPTY;
-            if (forcing) result.push_back({x, y});
-        }
-        if (result.size() > 10) result.resize(10);
-        return result;
-    }
-
-    vector<pair<int, int>> winningMoves(int color) {
-        vector<pair<int, int>> result;
-        auto moves = candidates();
-        for (auto [x, y] : moves) {
-            if (!legalMove(x, y, color)) continue;
-            board[x][y] = color;
-            bool win = winAt(x, y, color);
-            board[x][y] = EMPTY;
-            if (win) result.push_back({x, y});
-        }
-        return result;
-    }
-
-    int threatSearch(int side, int depth) {
-        if (timeUp()) return 0;
-        auto moves = forcingMoves(side);
-        if (moves.empty()) return evaluate();
-        int best = side == me ? -INF : INF;
-        for (auto [x, y] : moves) {
-            board[x][y] = side;
-            ++moveCount;
-            int value;
-            if (winAt(x, y, side)) {
-                value = side == me ? WIN / 2 + depth : -WIN / 2 - depth;
-            } else if (depth > 0) {
-                value = threatSearch(side == me ? enemy : me, depth - 1);
-            } else {
-                value = evaluate();
-            }
-            --moveCount;
-            board[x][y] = EMPTY;
-            if (timedOut) return 0;
-            if (side == me) best = max(best, value);
-            else best = min(best, value);
-        }
-        return best;
-    }
-
-    int alphaBeta(int depth, int alpha, int beta, int side, int lastX = -1, int lastY = -1, int lastColor = EMPTY) {
-        if (timeUp()) return 0;
-        if (lastX >= 0 && winAt(lastX, lastY, lastColor))
-            return lastColor == me ? WIN + depth : -WIN - depth;
-        if (moveCount >= N * N) return evaluate();
-        if (depth == 0) return threatSearch(side, 4);
-        uint64_t key = boardHash(side);
-        auto old = transposition.find(key);
-        if (old != transposition.end() && old->second.depth >= depth) return old->second.value;
-        auto moves = candidates();
-        if (moves.empty()) return 0;
-        if (old != transposition.end()) {
-            auto preferred = find(moves.begin(), moves.end(), make_pair(old->second.bestX, old->second.bestY));
-            if (preferred != moves.end()) rotate(moves.begin(), preferred, preferred + 1);
-        }
-        int best = side == me ? -INF : INF;
-        pair<int, int> bestMove = moves.front();
-        bool cutOff = false;
-        bool first = true;
-        for (auto [x, y] : moves) {
-            board[x][y] = side;
-            ++moveCount;
-            int nextSide = side == me ? enemy : me;
-            int value;
-            if (first) {
-                value = alphaBeta(depth - 1, alpha, beta, nextSide, x, y, side);
-            } else if (side == me) {
-                value = alphaBeta(depth - 1, alpha, alpha + 1, nextSide, x, y, side);
-                if (value > alpha && value < beta)
-                    value = alphaBeta(depth - 1, alpha, beta, nextSide, x, y, side);
-            } else {
-                value = alphaBeta(depth - 1, beta - 1, beta, nextSide, x, y, side);
-                if (value > alpha && value < beta)
-                    value = alphaBeta(depth - 1, alpha, beta, nextSide, x, y, side);
-            }
-            --moveCount;
-            board[x][y] = EMPTY;
-            if (timedOut) return 0;
-            first = false;
-            if (side == me) {
-                if (value > best) bestMove = {x, y};
-                best = max(best, value);
-                alpha = max(alpha, best);
-            } else {
-                if (value < best) bestMove = {x, y};
-                best = min(best, value);
-                beta = min(beta, best);
-            }
-            if (beta <= alpha) {
-                history[side][x][y] = min(1000000, history[side][x][y] + depth * depth * 8);
-                cutOff = true;
-                break;
-            }
-        }
-        if (!cutOff) {
-            if (transposition.size() > 250000) transposition.clear();
-            transposition[key] = {depth, best, bestMove.first, bestMove.second};
-        }
-        return best;
-    }
-
-    pair<int, int> chooseMove() {
-        auto moves = candidates();
-        if (moves.empty()) return {0, 0};
-        for (auto [x, y] : moves) {
-            board[x][y] = me;
-            bool win = winAt(x, y, me);
-            board[x][y] = EMPTY;
-            if (win) return {x, y};
-        }
-        auto enemyWins = winningMoves(enemy);
-        if (!enemyWins.empty()) {
-            pair<int, int> bestDefense = enemyWins.front();
-            int bestDefenseScore = -INF;
-            for (auto [x, y] : enemyWins) {
-                if (!legalMove(x, y, me)) continue;
-                board[x][y] = me;
-                int score = pointScore(x, y, me) + forkBonus(x, y, me);
-                board[x][y] = EMPTY;
-                if (score > bestDefenseScore) {
-                    bestDefenseScore = score;
-                    bestDefense = {x, y};
-                }
-            }
-            return bestDefense;
-        }
-        if ((moveCount == 4 && me == BLACK && initialPosition()) ||
-            (moveCount == 5 && me == WHITE)) {
-            const pair<int, int> opening[] = {
-                {4, 5}, {5, 4}, {6, 7}, {7, 6},
-                {4, 6}, {6, 4}, {5, 7}, {7, 5}
-            };
-            pair<int, int> bookMove = {-1, -1};
-            int bookScore = -INF;
-            for (auto move : opening) {
-                if (board[move.first][move.second] == EMPTY) {
-                    int score = movePriority(move.first, move.second);
-                    if (score > bookScore) {
-                        bookScore = score;
-                        bookMove = move;
-                    }
-                }
-            }
-            if (bookMove.first >= 0) return bookMove;
-        }
-        pair<int, int> best = moves.front();
-        int bestValue = -INF;
-        transposition.clear();
-        transposition.reserve(100000);
-        deadline = Clock::now() + chrono::milliseconds(1650);
-        timedOut = false;
-        for (int depth = 1; depth <= 6 && !timedOut; ++depth) {
-            int currentBest = -INF;
-            pair<int, int> currentMove = best;
-            for (auto [x, y] : moves) {
-                if (timeUp()) break;
-                board[x][y] = me;
-                ++moveCount;
-                int value;
-                if (winAt(x, y, me)) value = WIN + depth;
-                else value = alphaBeta(depth - 1, -INF, INF, enemy, x, y, me);
-                --moveCount;
-                board[x][y] = EMPTY;
-                if (timedOut) break;
-                if (value > currentBest) {
-                    currentBest = value;
-                    currentMove = {x, y};
-                }
-            }
-            if (!timedOut) {
-                best = currentMove;
-                bestValue = currentBest;
-            }
-        }
-        (void)bestValue;
-        return best;
-    }
-
-public:
-    chessplay() { reset(); }
-
-    void reset() {
-        for (auto &row : board) row.fill(EMPTY);
-        for (auto &color : history)
-            for (auto &row : color)
-                for (int &value : row) value = 0;
-        board[5][5] = WHITE;
-        board[5][6] = BLACK;
-        board[6][5] = BLACK;
-        board[6][6] = WHITE;
-        moveCount = 4;
-        moveHistory = {{5, 5}, {5, 6}, {6, 5}, {6, 6}};
-    }
-
-    void setColor(int field) {
-        me = field == 2 ? WHITE : BLACK;
-        enemy = me == BLACK ? WHITE : BLACK;
-    }
-
-    void place(int x, int y) {
-        if (inside(x, y) && board[x][y] == EMPTY) {
-            board[x][y] = enemy;
-            ++moveCount;
-            moveHistory.push_back({x, y});
-        }
-    }
-
-    pair<int, int> turn() {
-        auto move = chooseMove();
-        if (inside(move.first, move.second) && board[move.first][move.second] == EMPTY) {
-            board[move.first][move.second] = me;
-            ++moveCount;
-            moveHistory.push_back(move);
-        }
-        return move;
-    }
+struct Link
+{
+	int p,d,sh;
 };
 
-int main() {
-    ios::sync_with_stdio(false);
-    cin.tie(nullptr);
-    chessplay ai;
-    string line;
-    while (getline(cin, line)) {
-        istringstream input(line);
-        string command;
-        input >> command;
-        if (command == "START") {
-            int field = 1;
-            input >> field;
-            ai.reset();
-            ai.setColor(field);
-            cout << "OK\n" << flush;
-        } else if (command == "PLACE") {
-            int x, y;
-            if (input >> x >> y) ai.place(x, y);
-        } else if (command == "TURN") {
-            auto [x, y] = ai.turn();
-            cout << x << ' ' << y << '\n' << flush;
-        } else if (command == "END") {
-            break;
-        }
-    }
-    return 0;
+struct Pattern
+{
+	int tier,grp,near;
+	float pr[2][2],proj[2][2][PH];
+	int f[F];
+}pat[K];
+
+int code[M][4],id[3][M],board[M],cen[M],ring[M],quad[M];
+int stones,me,ticks,searched,hist[3][M];
+float lg[M+1],bonus[M];
+uint8_t lut[3][65536];
+vector <Link> aff[M];
+uint64_t zob[3][M],hkey;
+Time deadline;
+LL spent;
+bool stopped;
+Cells ban;
+
+bool inside(int x,int y)
+{
+	return x>=0 && x<N && y>=0 && y<N;
 }
 
+inline int bkt(int g)
+{
+	if(g<=0) return 0;
+	if(g<=4) return 1;
+	if(g<=9) return 2;
+	return g==10? 3:4;
+}
 
+int classify(int c,int s)
+{
+	int own=16,blk=0;
+	for(int j=0; j<8; j++)
+	{
+		int v=(c>>(2*j))&3,b=1<<(j+(j>=4));
+		if(v==s) own|=b;
+		else if(v) blk|=b;
+	}
+
+	int holes=0,best=0,live=0,pairs=0;
+	for(int k=0; k<=4; k++)
+	{
+		int mask=31<<k;
+		if(mask&blk) continue;
+		int n=__builtin_popcount(mask&own);
+		if(n==5) return 10;
+		if(n==4) holes|=mask&~own;
+		best=max(best,n);
+	}
+	if(holes) return holes&(holes-1)? 9:8;
+
+	for(int k=0; k<=3; k++)
+	{
+		int mid=30<<k;
+		if(((own|blk)&(33<<k)) || (blk&mid)) continue;
+		int n=__builtin_popcount(mid&own);
+		if(n==3) live|=mid&~own;
+		if(n==2) pairs++;
+	}
+	if(live) return live&(live-1)? 7:6;
+	if(best==3) return 5;
+	if(pairs) return pairs>1? 4:3;
+	return best;
+}
+
+void init()
+{
+	for(int k=0; k<K; k++)
+	{
+		Pattern &a=pat[k];
+		int *x=a.f;
+		for(int d=0; d<4; d++) x[k/pw[d]%11]++;
+		int c3=x[6]+x[7],c2=x[3]+x[4],c4=x[8];
+		x[11]=c2>=2; x[12]=x[5] && c2; x[13]=c3 && c2;
+		x[14]=c3>=2; x[15]=c3 && c4; x[16]=c4>=2; x[17]=x[5]>=2;
+		a.tier=x[10]? 6:(x[9] || x[16])? 5:x[15]? 4:x[14]? 3:c4? 2:c3? 1:0;
+		a.grp=a.tier>=5? 13:a.tier==4? 12:a.tier==3? 11:c4? 10:
+			x[13]? 9:x[7]? 8:x[6]? 7:x[17]? 6:x[12]? 5:x[5]? 4:x[11]? 3:x[4]? 2:x[3]? 1:0;
+		a.near=0;
+		for(int j=2; j<11; j++) a.near|=x[j];
+		for(int t=0; t<2; t++)
+			for(int r=0; r<2; r++)
+				for(int j=0; j<F; j++)
+					if(x[j])
+					{
+						a.pr[t][r]+=model.pLin[t][r*F+j]*x[j];
+						for(int h=0; h<PH; h++) a.proj[t][r][h]+=model.pW1[t][r*F+j][h]*x[j];
+					}
+	}
+
+	for(int k=0; k<=M; k++) lg[k]=log1pf((float)k);
+	for(int k=0; k<65536; k++)
+		for(int s=1; s<=2; s++) lut[s][k]=classify(k,s);
+
+	uint64_t seed=0x95c4a5f3870186a3ULL;
+	for(int p=0; p<M; p++)
+	{
+		int x=p/N,y=p%N;
+		cen[p]=22-abs(2*x-11)-abs(2*y-11);
+		int dd=max(abs(2*x-11),abs(2*y-11));
+		ring[p]=dd<=3? 0:dd<=7? 1:2;
+		quad[p]=((x>=6)<<1)|(y>=6);
+		for(int s=1; s<=2; s++)
+		{
+			seed^=seed<<13; seed^=seed>>7; seed^=seed<<17;
+			zob[s][p]=seed;
+		}
+		for(int d=0; d<4; d++)
+		{
+			for(int i=-4; i<=4; i++)
+				if(i)
+				{
+					int nx=x+i*dx[d],ny=y+i*dy[d],sh=2*(i+4-(i>0));
+					if(!inside(nx,ny)) code[p][d]|=3<<sh;
+					else aff[nx*N+ny].push_back({p,d,sh});
+				}
+			for(int s=1; s<=2; s++) id[s][p]+=pw[d]*lut[s][code[p][d]];
+		}
+	}
+}
+
+void change(int p,int s)
+{
+	hkey^=zob[s][p];
+	stones+=board[p]? -1:1;
+	board[p]^=s;
+	for(auto [q,d,sh]:aff[p])
+	{
+		int old=code[q][d],now=old^(s<<sh);
+		code[q][d]=now;
+		for(int col=1; col<=2; col++)
+			id[col][q]+=pw[d]*(lut[col][now]-lut[col][old]);
+	}
+}
+
+struct Play
+{
+	int p,s;
+	Play(int p,int s):p(p),s(s){change(p,s);}
+	~Play(){change(p,s);}
+};
+
+void clear_board()
+{
+	for(int p=0; p<M; p++)
+		if(board[p]) change(p,board[p]);
+}
+
+const Pattern &at(int s,int p){return pat[id[s][p]];}
+
+float evaluate(int s)
+{
+	int cnt[100]{},nz[100],nnz=0,qMy[4]{},qOp[4]{};
+	auto inc=[&](int idx){if(!cnt[idx]++) nz[nnz++]=idx;};
+	int op=3-s,act=0,cw0=0,cw1=0,tw0=0,tw1=0;
+	int mxMy=0,mxOp=0,mxBoth=0,tMy=0,tOp=0;
+	for(int p=0; p<M; p++)
+	{
+		int rg=ring[p];
+		if(board[p])
+		{
+			inc((board[p]==s? 94:97)+rg);
+			continue;
+		}
+		const Pattern &a=at(s,p),&b=at(op,p);
+		int ga=a.grp,gb=b.grp;
+		if(!(ga|gb)) continue;
+		act++;
+		int cw=cen[p],qd=quad[p];
+		if(ga)
+		{
+			inc((ga-1)*3+rg); cw0+=cw; qMy[qd]++;
+			if(ga>mxMy) mxMy=ga;
+			if(a.tier) tw0+=cw, tMy++;
+		}
+		if(gb)
+		{
+			inc(39+(gb-1)*3+rg); cw1+=cw; qOp[qd]++;
+			if(gb>mxOp) mxOp=gb;
+			if(b.tier) tw1+=cw, tOp++;
+		}
+		if(ga && gb)
+		{
+			inc(78+(bkt(ga)-1)*4+(bkt(gb)-1));
+			if(ga+gb>mxBoth) mxBoth=ga+gb;
+		}
+	}
+
+	float h[H1],g[H2];
+	copy_n(model.b1,H1,h);
+	for(int k=0; k<nnz; k++)
+	{
+		int i=nz[k];
+		float xi=lg[cnt[i]];
+		const float *row=model.w1[i];
+		for(int j=0; j<H1; j++) h[j]+=xi*row[j];
+	}
+
+	int qMyMx=max({qMy[0],qMy[1],qMy[2],qMy[3]}),qMyMn=min({qMy[0],qMy[1],qMy[2],qMy[3]});
+	int qOpMx=max({qOp[0],qOp[1],qOp[2],qOp[3]}),qOpMn=min({qOp[0],qOp[1],qOp[2],qOp[3]});
+	float fr=(float)stones/M;
+	float tail[16]={
+		cw0/(22.0f*16.0f),cw1/(22.0f*16.0f),tw0/(22.0f*4.0f),tw1/(22.0f*4.0f),
+		fr,fr*fr,s==1? 1.0f:0.0f,(float)act/M,
+		qMyMx/16.0f,(qMyMx-qMyMn)/16.0f,qOpMx/16.0f,(qOpMx-qOpMn)/16.0f,
+		mxMy/13.0f,mxOp/13.0f,mxBoth/26.0f,(tMy-tOp)/8.0f
+	};
+	for(int i=0; i<16; i++)
+		if(tail[i])
+		{
+			float xi=tail[i];
+			const float *row=model.w1[100+i];
+			for(int j=0; j<H1; j++) h[j]+=xi*row[j];
+		}
+
+	copy_n(model.b2,H2,g);
+	for(int i=0; i<H1; i++)
+		if(h[i]>0)
+		{
+			float hi=h[i];
+			const float *row=model.w2[i];
+			for(int j=0; j<H2; j++) g[j]+=hi*row[j];
+		}
+
+	int t=s-1;
+	float res=model.b3[t];
+	for(int j=0; j<H2; j++)
+		if(g[j]>0) res+=g[j]*model.w3[j][t];
+	return tanhf(res);
+}
+
+inline float policy(int s,int p)
+{
+	const Pattern &a=at(s,p),&b=at(3-s,p);
+	int t=s-1;
+	float cw=cen[p]*(1.0f/22.0f),cw2=cw*cw;
+	float res=a.pr[t][0]+b.pr[t][1]+cw*model.pLin[t][36]+cw2*model.pLin[t][37];
+	float u[PH];
+	for(int h=0; h<PH; h++)
+		u[h]=model.pB1[t][h]+a.proj[t][0][h]+b.proj[t][1][h]
+			+cw*model.pW1[t][36][h]+cw2*model.pW1[t][37][h];
+	if(a.grp && b.grp)
+	{
+		res+=model.pLin[t][38];
+		for(int h=0; h<PH; h++) u[h]+=model.pW1[t][38][h];
+		if(a.tier)
+		{
+			res+=model.pLin[t][39];
+			for(int h=0; h<PH; h++) u[h]+=model.pW1[t][39][h];
+		}
+		if(b.tier)
+		{
+			res+=model.pLin[t][40];
+			for(int h=0; h<PH; h++) u[h]+=model.pW1[t][40][h];
+		}
+		if(a.tier && b.tier)
+		{
+			res+=model.pLin[t][41];
+			for(int h=0; h<PH; h++) u[h]+=model.pW1[t][41][h];
+			if(a.tier>=2)
+			{
+				res+=model.pLin[t][42];
+				for(int h=0; h<PH; h++) u[h]+=model.pW1[t][42][h];
+			}
+			if(b.tier>=2)
+			{
+				res+=model.pLin[t][43];
+				for(int h=0; h<PH; h++) u[h]+=model.pW1[t][43][h];
+			}
+		}
+	}
+	for(int h=0; h<PH; h++)
+		if(u[h]>0) res+=u[h]*model.pW2[t][h];
+	return res;
+}
+
+struct Danger
+{
+	int win=-1,blk=-1,fork=-1,efork=-1,blks=0;
+	explicit Danger(int s)
+	{
+		for(int p=0; p<M; p++)
+			if(!board[p])
+			{
+				int a=at(s,p).tier,b=at(3-s,p).tier;
+				if(a==6){win=p; return;}
+				if(b==6) blk=p, blks++;
+				if(a==5) fork=p;
+				if(b==5) efork=p;
+			}
+	}
+	int outcome() const
+	{
+		if(win>=0) return 1;
+		if(blks>1) return -2;
+		if(!blks && fork>=0) return 3;
+		return 0;
+	}
+};
+
+Cells defenses(int s,const Danger &d)
+{
+	Cells mask;
+	if(d.blks) return mask.set(d.blk);
+	if(d.efork<0) return mask.set();
+	int piv=d.efork;
+	mask.set(piv);
+	{
+		Play mv(piv,3-s);
+		for(int p=0; p<M; p++)
+			if(!board[p] && at(3-s,p).tier==6) mask.set(p);
+	}
+	for(int p=0; p<M; p++)
+		if(!board[p])
+		{
+			int a=at(s,p).tier;
+			if(a==2 || a>=4) mask.set(p);
+		}
+	return mask;
+}
+
+bool timeout()
+{
+	if((++ticks&63)==0 && Clock::now()>=deadline) stopped=true;
+	return stopped;
+}
+
+void until(Time end)
+{
+	deadline=end; ticks=0;
+	stopped=Clock::now()>=deadline;
+}
+
+struct Move
+{
+	float sc;
+	int p;
+	bool operator<(const Move &b) const
+	{
+		return sc==b.sc? p<b.p:sc>b.sc;
+	}
+};
+
+struct List
+{
+	Move a[M];
+	int n=0;
+	void add(int p,float sc){a[n++]={sc,p};}
+	void order(int width)
+	{
+		int sz=min(width,n);
+
+		partial_sort(a,a+sz,a+n);
+
+		n=sz;
+	}
+};
+
+uint64_t key_for(int s){return hkey^(s==1? 0:turnKey);}
+
+struct Proof
+{
+	uint64_t key;
+	int16_t mv,dep;
+}proofs[1<<18];
+
+int vct(int s,int dep)
+{
+	if(timeout()) return -1;
+	uint64_t k=key_for(s);
+	Proof &e=proofs[k&((1<<18)-1)];
+	if(e.key==k && e.dep>0 && (e.mv>=0? e.dep<=dep:e.dep>=dep)) return e.mv;
+
+	Danger d(s);
+	if(d.win>=0) return d.win;
+	if(d.blks>1 || dep<3) return -1;
+	if(!d.blks && d.fork>=0) return d.fork;
+	if(dep<5) return -1;
+
+	List atk;
+	for(int p=0; p<M; p++)
+		if(!board[p] && (!d.blks || p==d.blk))
+		{
+			int t=at(s,p).tier;
+			if(t) atk.add(p,policy(s,p)+(t>=3? 5.0f:0.0f));
+		}
+	atk.order(12);
+
+	for(int i=0; i<atk.n; i++)
+	{
+		int p=atk.a[i].p;
+		Play mv(p,s);
+		Danger repd(3-s);
+		if(repd.outcome()<0) return p;
+		if(repd.outcome()>0 || (!repd.blks && repd.efork<0)) continue;
+
+		Cells mask=defenses(3-s,repd);
+		List rep;
+		for(int q=0; q<M; q++)
+			if(mask[q] && !board[q]) rep.add(q,policy(3-s,q));
+		rep.order(M);
+
+		bool ok=rep.n>0;
+		for(int j=0; j<rep.n; j++)
+		{
+			Play blk(rep.a[j].p,3-s);
+			if(vct(s,dep-2)<0){ok=false; break;}
+		}
+		if(stopped) return -1;
+		if(ok)
+		{
+			e={k,(int16_t)p,(int16_t)dep};
+			return p;
+		}
+	}
+	e={k,-1,(int16_t)dep};
+	return -1;
+}
+
+struct Entry
+{
+	uint64_t key;
+	int16_t val,mv,dep,flag;
+}cache[1<<19][2];
+
+int pvs(int s,int dep,int ply,int alpha,int beta,int &best)
+{
+	if(timeout() || stones==M) return 0;
+	uint64_t k=key_for(s);
+	Entry *buck=cache[k&((1<<19)-1)];
+	int hint=-1,orig=alpha;
+	for(int i=0; i<2; i++)
+		if(buck[i].key==k && buck[i].flag)
+		{
+			hint=buck[i].mv;
+			if(ply && buck[i].dep>=dep)
+			{
+				int v=buck[i].val;
+				if(v>WIN-512) v-=ply;
+				if(v<-WIN+512) v+=ply;
+				if(buck[i].flag==1 || (buck[i].flag==2 && v>=beta) || (buck[i].flag==3 && v<=alpha)) return v;
+			}
+			break;
+		}
+
+	Danger d(s);
+	if(int res=d.outcome())
+	{
+		best=d.win>=0? d.win:d.blks? d.blk:d.fork;
+		return res>0? WIN-ply-res:-WIN+ply-res;
+	}
+	bool forced=d.blks || d.efork>=0;
+	if(ply>=LIMIT || (dep<=0 && !forced)) return (int)(4000*evaluate(s));
+
+	Cells mask=defenses(s,d);
+	List moves;
+	for(int p=0; p<M; p++)
+		if(!board[p] && mask[p] && (ply || !ban[p]))
+		{
+			if(ply && !forced && !(at(s,p).near|at(3-s,p).near) && p!=hint) continue;
+			float ord=policy(s,p)+min(hist[s][p],512)/256.0f;
+			if(p==hint) ord+=30.0f;
+			if(!ply) ord+=bonus[p];
+			moves.add(p,ord);
+		}
+	if(!moves.n)
+		for(int p=0; p<M; p++)
+			if(!board[p] && mask[p] && (ply || !ban[p])) moves.add(p,policy(s,p));
+	if(!moves.n) return -WIN+ply+4;
+	moves.order(!ply? 24:forced? M:dep>=5? 14:10);
+
+	int res=-WIN;
+	best=moves.a[0].p;
+	for(int i=0; i<moves.n; i++)
+	{
+		int p=moves.a[i].p,ch=-1;
+		int nxt=dep-(!d.blks);
+		int red=!forced && i>=4 && dep>=3 && !at(s,p).tier && !at(3-s,p).tier?
+			1+(int)(i>=9 && dep>=5):0;
+		Play mv(p,s);
+		int v;
+		if(i==0) v=-pvs(3-s,nxt,ply+1,-beta,-alpha,ch);
+		else
+		{
+			v=-pvs(3-s,nxt-red,ply+1,-alpha-1,-alpha,ch);
+			if(!stopped && v>alpha && (red || v<beta))
+				v=-pvs(3-s,nxt,ply+1,-beta,-alpha,ch);
+		}
+		if(stopped) return 0;
+		if(v>res) res=v, best=p;
+		alpha=max(alpha,v);
+		if(alpha>=beta)
+		{
+			if(!forced) hist[s][p]=min(1024,hist[s][p]+dep*dep);
+			break;
+		}
+	}
+
+	int store=res;
+	if(store>WIN-512) store+=ply;
+	if(store<-WIN+512) store-=ply;
+	Entry ne={k,(int16_t)store,(int16_t)best,(int16_t)dep,
+		(int16_t)(res<=orig? 3:res>=beta? 2:1)};
+	if(!buck[0].flag || buck[0].key==k || dep>=buck[0].dep) buck[0]=ne;
+	else buck[1]=ne;
+	return res;
+}
+
+int book_move()
+{
+	if(stones>=14) return -1;
+	auto it=lower_bound(begin(book),end(book),hkey,
+		[](const Opening &a,uint64_t k){return a.key<k;});
+	return it!=end(book) && it->key==hkey && !board[it->move]? it->move:-1;
+}
+
+int choose(int s,int ms)
+{
+	Time start=Clock::now(),end=start+chrono::milliseconds(ms);
+	auto part=[&](int pct){return chrono::microseconds(10LL*ms*pct);};
+	searched=0;
+
+	Danger d(s);
+	if(d.win>=0) return d.win;
+	if(d.blks) return d.blk;
+	if(d.fork>=0) return d.fork;
+	int bk=book_move();
+	if(bk>=0) return bk;
+
+	Cells legal=defenses(s,d);
+	List root;
+	for(int p=0; p<M; p++)
+		if(legal[p] && !board[p]) root.add(p,policy(s,p));
+	if(!root.n) return -1;
+	root.order(M);
+	int ans=root.a[0].p;
+	ban.reset();
+	fill_n(bonus,M,0.0f);
+	memset(hist,0,sizeof(hist));
+
+	until(start+part(10));
+	for(int dep:{5,9,13,17})
+	{
+		int atk=vct(s,dep);
+		if(atk>=0) return atk;
+		if(stopped) break;
+	}
+	until(min(end,Clock::now()+part(5)));
+	int th=-1;
+	for(int dep:{5,9,13,17})
+	{
+		th=vct(3-s,dep);
+		if(th>=0 || stopped) break;
+	}
+	if(th>=0)
+	{
+		bonus[th]+=2;
+		Time stop=min(end,Clock::now()+part(10));
+		for(int i=0; i<min(root.n,24) && Clock::now()<stop; i++)
+		{
+			int p=root.a[i].p;
+			Play mv(p,s);
+			until(min(stop,Clock::now()+part(2)));
+			for(int dep:{5,9,13,17})
+			{
+				if(vct(3-s,dep)>=0){ban.set(p); break;}
+				if(stopped) break;
+			}
+		}
+	}
+
+	float mx=-1e9f;
+	for(int i=0; i<root.n; i++)
+	{
+		int p=root.a[i].p;
+		float val=root.a[i].sc+bonus[p];
+		if(!ban[p] && val>mx) ans=p, mx=val;
+	}
+	if(mx==-1e9f) ban.reset();
+
+	until(end);
+	for(int dep=1; dep<=30 && !stopped; dep++)
+	{
+		int q=-1,v=pvs(s,dep,0,-WIN,WIN,q);
+		if(stopped || q<0) break;
+		ans=q; searched=dep;
+		if(v>WIN-512 || Clock::now()>=end) break;
+	}
+	return ans;
+}
+
+void start_game()
+{
+	clear_board();
+	change(66,1); change(65,2); change(77,1); change(78,2);
+	spent=0;
+	memset(cache,0,sizeof(cache));
+	memset(proofs,0,sizeof(proofs));
+}
+
+int solve()
+{
+	Time start=Clock::now();
+	int left=(M-stones+1)/2;
+	if(left<=0) return -1;
+	LL ms=clamp((81000-spent)/left,1LL,1450LL);
+	int mv=choose(me,(int)ms);
+	spent+=1+chrono::duration_cast<chrono::milliseconds>(Clock::now()-start).count();
+	return mv;
+}
+
+int main()
+{
+	init();
+	char op[16];
+	while(scanf("%15s",op)==1)
+	{
+		if(!strcmp(op,"START"))
+		{
+			if(scanf("%d",&me)!=1 || (me!=1 && me!=2)) break;
+			start_game();
+			puts("OK");
+			fflush(stdout);
+		}
+		else if(!strcmp(op,"PLACE"))
+		{
+			int x,y;
+			if(scanf("%d%d",&x,&y)!=2 || !inside(x,y) || board[x*N+y]) break;
+			change(x*N+y,3-me);
+		}
+		else if(!strcmp(op,"TURN"))
+		{
+			int p=solve();
+			if(p<0 || p>=M || board[p]) break;
+			change(p,me);
+			printf("%d %d\n",p/N,p%N);
+			fflush(stdout);
+		}
+		else if(!strcmp(op,"END")) break;
+	}
+
+	return 0;
+}
+
+const Model model=
+{
+	{
+		{-0.4540844f,-0.2650741f,-0.2950042f,0.1406194f,0.06829951f,-0.06367506f,0.2036863f,0.6565922f,0.7203726f,0.0f,0.0f,0.0539934f,0.02564156f,0.01225785f,0.2863152f,1.569665f,0.0f,0.004887806f,-0.5103784f,-0.5005069f,-0.4228782f,-0.1005798f,0.07423253f,0.06756143f,0.06500212f,0.4811341f,0.382731f,1.223941f,0.0f,-0.1099421f,0.05851943f,-0.1056023f,-0.1026101f,0.3665677f,-0.1089232f,0.05838804f,0.8600655f,-0.3069243f,0.05881995f,0.08745307f,0.08929062f,0.1538112f,0.06228872f,0.1667329f},
+		{-0.501287f,-0.3058645f,-0.2423065f,-0.04235615f,0.1325828f,0.1276881f,0.279963f,0.7194381f,1.014024f,0.0f,0.0f,0.03125137f,0.2385736f,0.01941723f,-0.08895809f,1.148741f,0.0f,0.1343871f,-0.3476731f,-0.4703039f,-0.4977559f,-0.26995f,-0.170218f,-0.1395309f,0.05055133f,0.3077699f,0.2872318f,0.9706534f,0.0f,-0.2181262f,-0.04103712f,-0.0862716f,-0.01848562f,0.2504745f,-0.06892882f,-0.1592359f,0.9993429f,-1.276399f,-0.06241386f,0.2807373f,0.1069363f,0.1289326f,0.270493f,-0.07990072f}
+	},
+	{
+		{
+			{0.153411f,-0.1412374f,0.1872148f,-0.06880549f,0.4118319f,-0.01970213f,0.3377663f,-0.3340101f},
+			{0.5881769f,-0.03625203f,0.1128866f,0.1513527f,0.184067f,-0.001025349f,0.3436261f,-0.0692774f},
+			{0.1028285f,-0.0915674f,0.09557191f,0.0540686f,0.1367043f,0.005270046f,0.2612317f,-0.4126507f},
+			{-0.1262981f,-0.439958f,-0.1655558f,0.1468184f,-0.2806806f,0.03230286f,0.220158f,-0.2366496f},
+			{0.1378132f,-0.05669552f,-0.2077421f,0.1008144f,-0.4615252f,0.02586191f,-0.2337349f,0.0007132858f},
+			{-0.2272076f,-0.2307125f,0.09341642f,-0.7468444f,-0.6086342f,0.01301792f,-0.202541f,-0.2645648f},
+			{-0.5248249f,0.6079996f,0.09402485f,-0.2821372f,-0.8462457f,0.06158486f,-0.500419f,0.7063882f},
+			{-0.9196692f,0.6305189f,-0.2966094f,-0.8679056f,-1.12245f,0.08182622f,-1.042697f,0.6398149f},
+			{-0.8591797f,0.8415046f,0.6179975f,-0.08155773f,-0.7302325f,0.1126237f,-0.6204444f,0.6069911f},
+			{-1.625927e-41f,-2.841833e-42f,-7.356817e-43f,3.850488e-41f,-4.810938e-41f,1.477109e-41f,3.085799e-41f,4.031536e-42f},
+			{-6.277817e-42f,3.888043e-41f,-1.94262e-41f,-1.493784e-42f,-3.534355e-41f,-2.156738e-41f,5.521116e-42f,-5.966729e-42f},
+			{0.1116051f,-0.1161685f,-0.5225618f,-0.7973815f,-0.3713887f,0.002576679f,-0.01284231f,0.08211384f},
+			{0.1746845f,0.2016577f,-0.1739384f,-0.08660236f,-0.3653117f,0.02690888f,-0.06792265f,0.180905f},
+			{0.1502332f,-0.2645274f,-0.3059057f,-0.5007021f,-0.4211989f,-0.009916933f,-0.4002917f,0.06480739f},
+			{-0.1514338f,0.1295936f,0.8023252f,-1.097322f,-0.3606804f,-0.004746787f,-0.8864791f,0.1515473f},
+			{0.2140649f,0.848962f,0.6382779f,-0.2758799f,-0.2890197f,0.0006838007f,-0.6764617f,1.10485f},
+			{2.947631e-41f,1.459172e-41f,-4.951068e-41f,-5.930295e-42f,-4.582246e-43f,4.52171e-41f,-3.391983e-41f,-5.172753e-41f},
+			{0.1291825f,0.2491449f,-0.5385007f,0.01791804f,-0.00351276f,0.002984836f,-0.1729503f,0.3341307f},
+			{0.2467745f,-0.1210676f,-0.477115f,-0.7390497f,0.4480911f,-0.0747027f,0.4844739f,0.2576625f},
+			{0.4780608f,0.04413165f,-0.2323011f,0.4691683f,0.3108764f,-0.07924385f,0.4929874f,0.2989443f},
+			{0.09166992f,-0.004172263f,-0.1449166f,0.5847875f,0.2866067f,-0.06827524f,0.5687317f,-0.1684011f},
+			{0.4285233f,-0.4175712f,0.3101792f,0.2476208f,0.2259256f,-0.02351691f,0.3108489f,0.08905952f},
+			{0.5144351f,-0.08041775f,0.3552669f,0.3508984f,0.04357566f,-0.02933023f,0.3843935f,-0.3813363f},
+			{0.158001f,-0.1350273f,-0.2517404f,-0.3829397f,-0.3853337f,-0.01605029f,0.2360873f,-0.5640139f},
+			{-0.2271155f,0.1587949f,-0.184099f,-0.1429217f,-1.194097f,0.01657962f,-0.4891776f,-0.8908018f},
+			{-0.5236562f,-0.592683f,0.234366f,-0.4395225f,-1.19404f,0.0487518f,-0.8264801f,-0.4274026f},
+			{-0.3340794f,0.778241f,0.4892347f,-0.7558957f,-1.180633f,0.04107551f,-0.7257831f,-0.2482176f},
+			{-1.779168f,1.218101f,1.428188f,-0.7573733f,-2.119083f,0.1077729f,-1.85835f,1.183912f},
+			{4.263731e-41f,5.380846e-41f,2.227224e-41f,3.460647e-41f,4.373032e-41f,7.000887e-41f,-1.328991e-41f,-8.619387e-42f},
+			{-0.3665139f,-0.1059293f,-0.2891657f,0.1942825f,-0.1875097f,-0.009733648f,0.3703009f,-0.2752194f},
+			{-0.22088f,-0.6595865f,0.007241319f,0.2397739f,-0.1690243f,-0.007944467f,0.2029251f,-0.2491464f},
+			{-0.1130669f,-0.06781566f,-0.5254499f,0.1403476f,-0.2383697f,-0.0161202f,-0.08046947f,-0.4570443f},
+			{0.1270787f,0.4294184f,-0.9821235f,0.9972857f,0.01646283f,-0.001036122f,-0.4362296f,-0.09769838f},
+			{-0.333193f,0.305274f,0.02266298f,5.362369e-09f,0.2156337f,-0.003513699f,-0.3464035f,-0.1588439f},
+			{-0.3699495f,-0.08856267f,0.1526064f,-9.136466e-42f,-0.1349065f,-0.0003152131f,-0.1320646f,-0.1176239f},
+			{-0.208249f,-0.5028605f,0.2507173f,0.2065391f,-0.1184462f,-0.006259508f,0.2098573f,0.02728467f},
+			{-1.71077f,0.4297748f,0.2493414f,-0.9527029f,-0.1814978f,0.006699547f,-0.8867781f,0.6076637f},
+			{-2.502887f,-0.2219252f,-0.4051462f,-0.08371865f,1.218496f,-0.011738f,0.8138162f,0.02778429f},
+			{-0.1657111f,-0.362729f,-0.02717938f,0.09696189f,0.0294661f,-0.01809799f,0.2325241f,-0.02938806f},
+			{0.2232939f,0.1613621f,-0.3005335f,0.969759f,-0.02018485f,-0.02559675f,-0.01668541f,0.1240032f},
+			{0.3615369f,-0.08742618f,0.2402864f,-0.5414083f,0.005008611f,-0.03766214f,0.1276969f,0.03700063f},
+			{0.01612247f,0.1746107f,-0.3915528f,0.1024091f,0.1006902f,-0.02446608f,0.2047594f,-0.1867179f},
+			{0.2315827f,0.1584063f,-0.4154696f,0.2394239f,-0.2515399f,-0.006117862f,0.133463f,-0.04982866f},
+			{0.1171836f,-0.09008955f,-0.4371294f,-0.1035454f,0.4147145f,-0.005299866f,-0.1794486f,-0.6626577f}
+		},
+		{
+			{0.3327288f,0.3987969f,-0.2113222f,0.5574862f,-0.09745578f,0.3906375f,-0.3031453f,-0.1067907f},
+			{0.1946847f,0.2331149f,0.09069147f,0.2222352f,0.01809097f,0.1230951f,0.4950449f,0.04950142f},
+			{-0.0004247267f,0.2745106f,-0.04583498f,0.2458954f,-0.05366454f,0.174472f,0.1067114f,-0.1682255f},
+			{-0.2117285f,-0.2622618f,-0.03594079f,0.03039391f,0.02432968f,-0.01053171f,0.129373f,-0.04027011f},
+			{-0.392f,-0.4000735f,0.07434683f,-0.2529269f,0.1393531f,-0.3969167f,0.2930175f,0.09192068f},
+			{-0.5735806f,-0.542645f,0.06674299f,-0.1515288f,0.135583f,0.02522575f,-0.107759f,-0.2830545f},
+			{-1.393889f,-0.9237966f,0.2279364f,0.2761604f,0.2301926f,-0.1537067f,-0.4235212f,0.6203721f},
+			{-1.552383f,-1.405433f,0.02782311f,-0.03875494f,0.5457429f,-0.1472984f,-0.9927651f,0.3151116f},
+			{-1.355881f,-0.678947f,0.8526694f,0.4243321f,0.8298611f,-0.03470043f,-1.120546f,1.050986f},
+			{9.229512e-41f,-7.698874e-41f,-5.937302e-41f,-1.058737e-40f,-1.131829e-40f,-4.113231e-41f,3.491335e-41f,3.102335e-41f},
+			{1.369209e-41f,-1.192715e-40f,-8.031822e-41f,6.347041e-41f,-3.321077e-42f,-1.25803e-40f,-6.483388e-41f,3.390582e-41f},
+			{-0.4609187f,0.117764f,-0.4027292f,-0.6064987f,0.02099629f,0.01548673f,0.09532434f,0.2398888f},
+			{-0.1240352f,0.1331272f,-0.2640451f,-0.3613857f,0.1423304f,-0.2233652f,-0.0058607f,-0.08669754f},
+			{0.02956115f,-0.3782622f,-0.2234387f,0.07093493f,-0.02703626f,0.03609155f,-0.1040449f,-0.2915731f},
+			{-1.714068e-41f,-0.5606804f,-1.026089f,0.2415612f,-0.03407431f,-7.32739e-42f,0.2289787f,-0.0258286f},
+			{-3.893368e-41f,-0.4929863f,0.6211998f,0.2804739f,0.2391551f,2.519821e-12f,-0.0560591f,0.7829394f},
+			{-2.249645e-41f,-7.00397e-41f,-3.459386e-41f,6.186593e-41f,-2.248103e-41f,9.981029e-41f,9.74519e-41f,8.586176e-41f},
+			{0.1519285f,0.1445731f,-0.0144807f,-0.06235345f,0.07320502f,0.4365697f,0.08973173f,-0.1528244f},
+			{0.3144006f,0.7795438f,-0.363295f,-0.5969179f,-0.1709321f,-0.5720915f,0.1592544f,0.05249823f},
+			{0.459446f,0.6333014f,0.01031041f,-0.6211355f,-0.2319909f,-0.142253f,0.4993724f,-0.1881969f},
+			{0.2439698f,0.6878534f,-0.5598266f,-0.03475814f,-0.2173122f,-0.3342072f,0.1395142f,-0.02889539f},
+			{0.2763769f,0.2797445f,-0.417256f,-0.3167794f,-0.1769047f,-0.04071447f,0.4310777f,-0.05496575f},
+			{0.1778903f,0.2750826f,-0.3316123f,-0.1079636f,-0.1580269f,-0.08638472f,0.3096215f,-0.2244141f},
+			{-0.077612f,-0.06172393f,-0.4860746f,-0.2993911f,-0.07705838f,-0.3338417f,0.2927016f,-0.3854104f},
+			{-0.4956348f,-0.8326426f,-0.5824328f,0.2475331f,-0.01867829f,-0.04016985f,0.1172532f,-0.4242481f},
+			{-0.7932985f,-1.124745f,-0.2635512f,0.4261731f,0.1812989f,-0.6212928f,-0.7321047f,-0.8795856f},
+			{-0.8718456f,-1.019191f,0.6596591f,0.3967154f,0.2497382f,0.1974321f,-0.06323827f,-0.9210093f},
+			{-1.609398f,-1.564791f,1.023873f,1.282959f,0.810653f,1.12558f,-0.8397082f,1.370999f},
+			{5.170791e-42f,-1.408711e-40f,-8.28826e-41f,9.193219e-41f,4.071893e-41f,1.710145e-41f,-1.373973e-40f,4.331974e-41f},
+			{-0.2084599f,-0.07385162f,-0.3575521f,0.5092977f,-0.05079932f,-0.3229805f,-0.190837f,-0.1702003f},
+			{-0.3715423f,-0.06270024f,-0.2161895f,-0.06309296f,0.02278417f,-0.4769467f,-0.1172828f,-0.04542629f},
+			{-0.3324319f,-0.1564528f,0.2797756f,-0.250266f,-0.1426751f,-0.6333987f,0.0585778f,0.05128364f},
+			{0.3281929f,-0.03690812f,0.163128f,-0.1302526f,-0.03542474f,-0.002342621f,-0.3803978f,0.1693863f},
+			{-0.07803369f,-0.1714329f,0.01148986f,0.1617322f,0.1090705f,-0.3105022f,0.05303411f,4.942104e-08f},
+			{8.667031e-42f,0.1234843f,-0.08913644f,-0.07718413f,-0.02158108f,-0.07533134f,0.2494029f,-5.040947e-09f},
+			{-0.1651712f,-0.130585f,-0.07524465f,0.2799504f,-0.02742932f,-0.06626812f,-0.2838757f,-0.03181998f},
+			{-0.8624096f,-1.294918f,1.345967f,0.2976009f,0.6166554f,0.09288146f,-1.799625f,0.4492407f},
+			{0.06118108f,0.7491109f,-0.1540018f,-0.530229f,-0.8311446f,-0.6780223f,-1.098174f,-0.8097689f},
+			{-0.3841053f,0.2086313f,-0.04929713f,-0.143716f,-0.1317946f,-0.4545617f,0.01440657f,-0.06331674f},
+			{-0.01906612f,-0.1283548f,0.1498925f,-0.3692738f,-0.01488111f,-0.2683121f,0.8156127f,-0.1192308f},
+			{-0.04113828f,0.271919f,0.2144443f,0.6406954f,-0.002316622f,-0.3913756f,0.4270049f,0.07775898f},
+			{1.463096e-41f,-0.02699321f,-0.02954021f,-0.4593779f,0.007656237f,-0.2684013f,-0.5262346f,-0.3111835f},
+			{-4.278164e-42f,0.005066982f,-0.3336274f,-0.3888872f,0.09346011f,0.03699416f,0.3935707f,-0.6292755f},
+			{-2.513789e-41f,-0.03344867f,-0.3698008f,0.05314299f,-0.08404694f,-0.2667933f,-0.1963907f,-0.6281886f}
+		}
+	},
+	{
+		{-0.2210187f,0.4726223f,0.4642695f,-0.3944551f,-0.5781238f,0.7694114f,-0.7127257f,0.365433f},
+		{-0.4594668f,-0.8369183f,0.3594636f,0.5853802f,1.268595f,0.253973f,-0.3377412f,0.4556926f}
+	},
+	{
+		{-1.522008f,0.4720412f,0.6583785f,-0.8246832f,-1.134359f,-0.000809826f,-0.9435765f,0.5453995f},
+		{-1.497515f,-1.269297f,0.5998832f,0.5345039f,0.1939414f,0.6547288f,-0.99762f,0.7038565f}
+	},
+	{
+		{-0.006801906f,-0.2077346f,0.1854023f,-0.1844992f,0.1142202f,-0.131146f,-0.02830726f,-0.01007627f,0.04074171f,-0.002589726f,-0.1581444f,0.107116f,-0.07719608f,-0.09484524f,0.02766826f,0.1149045f,-0.003498604f,0.1665034f,0.08264754f,0.02532513f,0.06884018f,0.0001376694f,0.1313678f,-0.003040695f,0.07901326f,0.2733891f,-0.2992161f,-0.09398581f,-0.09350482f,0.02483347f,0.1628521f,0.05731695f},
+		{-0.02152865f,0.06404105f,-0.2377011f,-0.1201069f,-0.09119335f,0.0142283f,0.02685896f,-0.07000769f,0.003443925f,-0.001135157f,-0.08923087f,0.08282682f,0.008091662f,-0.02366556f,0.06869099f,0.07940234f,-0.1311564f,-0.02121565f,-0.06854121f,-0.04305047f,-0.0439308f,0.06268658f,0.02744082f,-0.1277999f,0.0922523f,0.04482508f,0.02414689f,-0.09298289f,-0.07633073f,-0.05357822f,-0.0430433f,0.1226823f},
+		{0.1255916f,-0.1015356f,0.03974872f,0.01475898f,0.07130775f,-0.09186202f,-0.07983559f,-0.07173156f,0.0537302f,0.04129041f,0.1941227f,-0.07949493f,-0.06826176f,0.09178315f,0.004609515f,-0.2120668f,-0.05947381f,-0.04588608f,0.02518226f,0.0413169f,0.02539336f,0.07941984f,-0.1089735f,0.003881092f,-0.1287782f,-0.1317652f,0.0114423f,-0.07439736f,-0.02880566f,-0.016341f,0.1036882f,-0.05641767f},
+		{0.1294428f,-0.05039477f,-0.05157275f,-0.1057829f,-0.09192079f,0.1242761f,0.06542886f,-0.08763994f,0.07741117f,0.0582615f,-0.08025319f,0.01982366f,0.09632342f,0.06091396f,0.08277233f,0.1064332f,0.04960397f,0.1418032f,-0.07316477f,0.0149642f,0.2107936f,0.03047985f,-0.04222272f,0.04695647f,0.03473778f,-0.06044046f,0.02311064f,-0.03491031f,0.1033525f,-0.05957747f,-0.03243611f,0.1091154f},
+		{-0.03737672f,0.02098508f,0.04386096f,0.05167376f,0.05967031f,0.02813605f,0.08529745f,0.1651843f,-0.1273236f,-0.0577289f,0.06254753f,0.05330028f,0.01578818f,0.01774957f,-0.02602754f,-0.09160962f,-0.008336374f,0.01184986f,0.02522477f,0.05506879f,-0.07265895f,-0.008179634f,-0.0753627f,-0.01771244f,-0.06948436f,-0.06595799f,-0.03840617f,0.04456392f,-0.035603f,0.01200817f,-0.05038336f,0.007209072f},
+		{0.005976657f,-0.02665983f,-0.01229573f,-0.04987573f,0.06318359f,-0.08116508f,-0.04267373f,-0.007535622f,-0.005561921f,-0.06401857f,-0.07909785f,-0.03385424f,-0.001032538f,0.06924205f,0.04772248f,0.009335311f,-0.003937806f,-0.04226345f,0.05857702f,0.0598485f,-0.02901656f,0.1366069f,-0.06432735f,-0.06230991f,0.09745175f,0.1084468f,0.0307793f,-0.07596043f,-0.08011883f,-0.003737433f,-0.01814565f,0.0379102f},
+		{-0.2155965f,0.2155083f,-0.1349054f,0.1209654f,0.0758079f,0.06506895f,-0.0967823f,-0.127424f,-0.07301738f,0.001225029f,0.08050379f,-0.04560393f,0.1354488f,0.2943482f,0.0845841f,-0.1478743f,-0.06017536f,-0.09697583f,0.02820571f,0.117259f,0.1007544f,0.04543051f,0.06519578f,0.233526f,0.07825506f,-0.05393732f,0.1636366f,-0.1871542f,0.1117043f,0.1801137f,-0.04161275f,0.1239075f},
+		{-0.0291365f,0.000436534f,0.09533625f,-0.04329867f,-0.01845897f,0.04388567f,0.07172792f,0.1487054f,-0.1790072f,0.1729076f,0.008811051f,0.02496657f,0.003587968f,0.1185191f,0.04946049f,-0.01062227f,-0.02309404f,-0.03553822f,0.1297888f,0.1019386f,0.06695967f,0.1367146f,0.1413777f,0.005223488f,-0.07332f,-0.03094462f,-0.02557403f,0.1380532f,-0.02434191f,0.04190292f,-0.07615139f,0.02421521f},
+		{-0.07349046f,0.08952504f,0.08793002f,0.09649773f,-0.1568846f,-0.1744915f,-0.04997101f,0.04237654f,-0.1748553f,0.06968018f,0.02619193f,-0.1617604f,-0.03965288f,-0.02015229f,-0.07857891f,-0.03659998f,-0.05181094f,0.02221404f,-0.03237592f,0.09155633f,0.04797733f,0.04075687f,0.01062108f,-0.02022026f,-0.1407995f,0.05987819f,-0.1095605f,0.04819009f,-0.01615337f,0.05112104f,0.06127836f,0.0641247f},
+		{0.04975435f,0.135719f,-0.03071227f,-0.2154683f,0.05037101f,-0.1321514f,-0.2600335f,0.0543491f,0.03327028f,-0.04855935f,-0.1841137f,-0.09847624f,-0.04328613f,-0.105375f,0.04702326f,-0.02645106f,-0.01783905f,-0.14492f,-0.3765722f,0.09323815f,-0.05700442f,-0.122114f,0.06019052f,0.07032685f,-0.002724482f,-0.1124061f,-0.03045594f,0.005275968f,0.03509243f,0.004980602f,0.01918593f,0.06441781f},
+		{0.03434843f,-0.09120654f,-0.1020515f,-0.1772495f,-0.04693407f,0.03452817f,-0.08405007f,0.1176974f,-0.04175903f,-0.09023192f,-0.04941533f,-0.1592075f,0.1003264f,0.1015704f,-0.0511164f,-0.07980863f,0.1057747f,-0.06033281f,0.01411286f,-0.1168255f,0.1642532f,0.08313198f,-0.1063603f,-0.0791248f,0.199721f,-0.09840953f,-0.0008918081f,0.04426119f,-0.001234867f,-0.1231569f,-0.03884088f,0.09459905f},
+		{-0.09738054f,0.01349158f,0.0150167f,0.001440777f,-0.05758278f,0.0006239697f,-0.03616754f,0.003200826f,-0.03082704f,-0.03477788f,-0.04288123f,0.03016264f,-0.09802171f,-0.1129345f,0.03244911f,0.08234575f,-0.1607262f,0.1233903f,0.01853767f,-0.05066334f,0.02098563f,-0.04908075f,-0.02722521f,-0.09080709f,0.07095492f,0.05184453f,-0.01270684f,0.1009325f,0.09441134f,-0.06568746f,-0.0158027f,0.1217928f},
+		{-0.1249797f,0.02344472f,0.1165576f,-0.03912706f,-0.04565361f,0.1079092f,0.0820893f,0.05120835f,-0.1683371f,0.01164633f,-0.07958278f,0.04852467f,-0.1106261f,0.04591746f,-0.02635082f,-0.1287268f,-0.0006042527f,0.1041417f,-0.1675059f,0.2870764f,0.2027497f,0.08804525f,0.1902463f,0.1343307f,-0.07667546f,-0.03699586f,-0.1518417f,0.1812736f,0.06467494f,0.1282606f,-0.001736931f,-0.08027182f},
+		{-0.06063916f,0.001576456f,0.08528881f,0.06405534f,-0.1503837f,-0.06404887f,0.01791395f,-0.01803321f,-0.1106676f,0.03547835f,-0.02843027f,0.1190356f,-0.001501249f,0.009617718f,-0.004686624f,-0.0613623f,-0.08183086f,0.0263257f,-0.07004665f,-0.0239224f,-0.1303212f,-0.00689646f,0.2153796f,-0.03499385f,-0.1678046f,0.1479305f,0.1573277f,0.199292f,0.02423708f,-0.0662285f,0.03605667f,0.2026353f},
+		{0.06539655f,-0.05692641f,0.1757146f,0.09900935f,-0.1012381f,0.07647829f,0.09693822f,0.169069f,0.02709761f,-0.02058572f,-0.07200598f,0.001164014f,0.06444763f,-0.02966987f,0.03899741f,0.03858318f,0.1022381f,-0.03333848f,0.04947206f,0.006651673f,0.1780075f,-0.0007349163f,0.02384742f,-0.03595952f,-0.10817f,0.1122388f,-0.04802541f,-0.08681937f,0.03561215f,-0.227206f,-0.01816143f,0.3832509f},
+		{-0.04896569f,0.01602139f,-0.5468091f,0.1601976f,-0.2362944f,0.1451288f,0.1298296f,0.02494567f,-0.1510115f,0.322672f,0.0003897015f,0.3003798f,-0.2272654f,0.2174519f,0.04488444f,-0.0609644f,-0.07987541f,-0.1317681f,0.02560893f,0.2066457f,-0.01496294f,-0.1956366f,0.3277633f,0.2107824f,-0.2389382f,-0.3588014f,0.153499f,0.1222728f,-0.03082735f,0.1650231f,-0.04094018f,0.07620345f},
+		{-0.03609153f,-0.1132617f,0.06339151f,0.1869454f,-0.2000354f,-0.2093133f,-0.2137494f,0.02602517f,-0.1372493f,0.09528852f,0.02568199f,0.04386788f,0.07849309f,0.1496117f,0.01852839f,-0.05009409f,0.03760298f,-0.0585598f,0.1860331f,-0.1639895f,-0.1439978f,0.01789195f,-0.03004245f,0.1131594f,-0.08987095f,-0.2059776f,0.0593689f,0.2919184f,0.08781537f,0.06849611f,-0.05830983f,0.1563229f},
+		{-0.2338372f,-0.03496983f,-0.1243311f,0.4297325f,0.06240779f,-0.1478415f,0.1315792f,-0.03484395f,-0.1577047f,-0.03021932f,0.1034045f,-0.06893203f,0.003939966f,0.164537f,0.1221719f,-0.08241937f,-0.01987966f,-0.1908588f,0.007023107f,-0.0274013f,-0.1185466f,0.2271571f,-0.01444184f,0.004366155f,-0.1798142f,0.0178376f,-0.06620626f,0.310133f,-0.2919828f,-0.17786f,-0.1842597f,-0.05381644f},
+		{0.05684612f,0.04153926f,0.02993314f,-0.175067f,-0.08045524f,0.1849883f,-0.1193193f,-0.07010904f,0.04471806f,0.09922886f,-0.06326877f,-0.04906942f,-0.03314469f,-0.2425816f,-0.1499637f,0.1841277f,0.2896731f,-0.1999677f,-0.09843794f,-0.03268622f,-0.1304033f,-0.05189129f,0.1091967f,-0.2541054f,0.164052f,-0.1119342f,-0.1624641f,0.2202872f,0.1872675f,-0.2199391f,0.07497349f,-0.025445f},
+		{-0.05998274f,0.08651467f,-0.0181297f,-0.04842413f,-0.05369542f,-0.0724759f,-0.04134788f,0.0009526357f,-0.0235922f,-0.09495775f,0.06050515f,0.08022375f,0.0003591785f,0.03613555f,0.1154827f,0.1524265f,0.02690127f,0.1282178f,0.02173521f,-0.06540497f,0.05118301f,0.059724f,0.08382715f,-0.1031068f,0.02991976f,-0.08520219f,0.01296497f,0.02732386f,0.06530299f,-0.1248618f,-0.005309688f,-0.06254359f},
+		{0.06816028f,-0.08302599f,-0.09156465f,-0.1204538f,-0.1184368f,0.02945923f,-0.1903456f,-0.06424924f,-0.07513288f,0.1229544f,0.1273039f,0.007730657f,-0.05577958f,-0.08361363f,0.0161055f,0.1142224f,-0.1063012f,-0.06056919f,0.1101229f,-0.07884949f,-0.07742921f,0.1281565f,-0.05954725f,-0.1440903f,0.07237087f,0.02330155f,0.1062964f,-0.08933502f,0.0954202f,-0.02500935f,0.01438481f,0.02688243f},
+		{-0.1825016f,-0.06974704f,-0.2178299f,0.1751679f,0.2858976f,0.1524588f,0.1689735f,-0.001246846f,0.2145504f,0.05625527f,-0.221937f,-0.04834654f,-0.01286933f,-0.1751269f,0.05410285f,-0.1774343f,0.07813294f,-0.1219441f,-0.09283762f,0.08368119f,-0.1755573f,0.0653726f,0.07973867f,0.1325871f,0.03743836f,0.0543302f,-0.1059454f,-0.01758159f,0.003308125f,-0.01809836f,-0.02426414f,-0.08923804f},
+		{-0.1506754f,0.02099204f,0.1051601f,-0.06432407f,0.07893766f,-0.06501521f,-0.0095133f,-0.05904754f,-0.01904262f,0.1386586f,0.211108f,0.30937f,0.03990089f,0.09316511f,0.06936355f,-0.01984433f,-0.04319997f,0.02948932f,0.1058583f,0.1046934f,-0.234631f,0.02731404f,0.07606366f,-0.1655747f,0.01631683f,0.1606693f,-0.04161695f,-0.02166877f,0.00165055f,0.04158829f,-0.03461084f,-0.07983818f},
+		{0.2076555f,0.03590722f,0.2292108f,-0.001003324f,0.02027359f,-0.1813639f,0.02468186f,-0.02725813f,0.1431646f,-0.01167163f,-0.3209915f,-0.04801421f,-0.03008197f,0.00307673f,0.2241492f,0.07134949f,0.057519f,-0.317643f,-0.1516116f,-0.02997966f,-0.2121764f,0.03116097f,0.07260321f,0.1696323f,0.2476906f,0.04535678f,-0.04116742f,0.0468032f,-0.1014609f,-0.2050422f,0.2437748f,-0.03147176f},
+		{-0.1763204f,0.09832792f,-0.05890517f,0.3051829f,-0.007365016f,0.1626171f,-0.0638691f,0.134043f,-0.08686018f,0.1015903f,-0.1871747f,0.1141647f,-0.02268307f,-0.04129295f,0.2437647f,-0.2555512f,0.146012f,0.005244936f,0.1828088f,-0.129106f,0.2630995f,-0.001757408f,0.2025344f,0.05990929f,0.4491061f,-0.1010045f,-0.007279664f,0.1817782f,0.05276556f,0.01946935f,-0.2525964f,0.05862741f},
+		{0.1688999f,0.09922145f,-0.1045365f,-0.01357372f,-0.3082936f,0.012539f,-0.145378f,0.1084604f,-0.1534906f,0.2193598f,-0.09241934f,0.2251711f,0.0956875f,-0.02212816f,0.1806535f,-0.245766f,-0.1688646f,0.1328603f,0.1945913f,0.03082171f,0.3727005f,-0.01444808f,0.2840573f,-0.1046079f,0.05400777f,-0.1055677f,-0.04639966f,0.05391141f,0.2054651f,-0.05332217f,-0.09223222f,0.03242198f},
+		{0.1361321f,0.02172661f,0.4305052f,0.1250114f,-0.2151625f,-0.1577889f,-0.03915191f,-0.2997886f,-0.1716512f,-0.208495f,0.0499918f,0.2511375f,-0.1944034f,-0.272434f,0.2191551f,0.03805747f,-0.1870014f,0.2350995f,0.1700261f,-0.1923191f,0.2842627f,0.07461218f,-0.1903325f,0.08280134f,0.08379408f,-0.3753699f,-0.02845879f,0.4690595f,0.2924013f,0.1996827f,0.07034308f,0.08141572f},
+		{0.2189861f,-0.1755416f,-0.008575939f,-0.1049957f,-0.08224136f,0.01380629f,-0.1552589f,-0.05793015f,0.05571477f,-0.005614516f,-0.04091563f,-0.1659336f,-0.1747638f,-0.2477731f,-0.206643f,0.03154515f,0.1134488f,-0.06716061f,0.006278798f,0.2572703f,0.101613f,-0.09424587f,0.2378133f,0.370793f,-0.1858667f,0.03587119f,0.2205867f,-0.2531764f,0.2262903f,0.1180359f,-0.0655015f,-0.1239447f},
+		{0.03471847f,-0.1329256f,0.1701218f,0.03151252f,-0.0943227f,-0.08961274f,0.04414458f,-0.0635818f,0.02894698f,-0.06379183f,-0.1217889f,-0.1121684f,0.03587307f,-0.02107675f,-0.1351723f,-0.07651415f,-0.03294308f,-0.05590628f,0.123529f,0.03492996f,-0.06628837f,-0.01091639f,-0.02703112f,0.2246328f,-0.1126011f,0.07742122f,0.0273611f,0.110031f,0.07920837f,-0.1810087f,-0.05741775f,0.1341486f},
+		{0.3205151f,-0.0003400903f,0.009408619f,0.1204111f,-0.05005711f,-0.1298101f,-0.2616094f,0.03713472f,-0.1317006f,0.07839618f,-0.1343386f,-0.1331176f,-0.01638318f,0.062856f,-0.04310564f,0.01195943f,-0.02874686f,-0.02143659f,0.06510555f,0.02056606f,-0.03038379f,0.05532257f,-0.09837485f,0.002232415f,0.2530568f,0.03486017f,0.02914253f,0.09987658f,-0.07558399f,-0.01349452f,-0.03197366f,0.1191161f},
+		{-0.1120413f,0.0738809f,-0.2906955f,0.1735453f,-0.3232132f,0.1498572f,-0.1864524f,-0.124937f,-0.3424362f,0.3233351f,0.3640258f,0.3148551f,0.08403312f,0.1725076f,0.345119f,-0.04827561f,-0.1604859f,0.09936374f,0.1404684f,0.005127529f,0.05489033f,0.2650345f,0.1328435f,0.1360543f,0.1827454f,0.02380129f,-0.09163331f,0.2157181f,0.2959194f,0.2243141f,0.1771867f,0.2186654f},
+		{0.1662017f,0.08859394f,-0.05212109f,0.3419591f,-0.3471959f,0.1181408f,-0.04794088f,0.3998947f,-0.7523676f,0.1898865f,-0.2422206f,0.1081444f,-0.01449256f,0.07515134f,-0.1136815f,-0.4314051f,-0.03800797f,0.1896957f,0.1976238f,0.01128077f,0.2929814f,0.1082613f,0.1320734f,0.2025606f,0.2398909f,-0.06245509f,0.1730902f,0.4159406f,0.5317724f,0.07977016f,-0.2131454f,-0.4134785f},
+		{0.2071693f,0.252595f,0.1176868f,0.1054971f,-0.1193051f,-0.009151224f,0.1171126f,-0.1090265f,-0.5327963f,0.09547288f,0.1083798f,0.1125298f,-0.01564988f,-0.3054194f,0.09357717f,-0.3206407f,-0.07087877f,-0.006253852f,0.3170875f,-0.2352388f,0.08020301f,-0.2137195f,0.03512825f,-0.1353306f,0.07490864f,-0.4454048f,0.2987394f,0.093878f,-0.05143261f,0.07335705f,-0.1372614f,0.3213485f},
+		{0.6595886f,-0.2060235f,0.04152004f,0.3125369f,-0.4065597f,0.02089695f,0.1031733f,-0.1915224f,-0.3025219f,-0.1732362f,-0.175757f,-0.1752612f,-0.2295635f,0.03098144f,-0.164479f,-0.408893f,-0.1075797f,-0.03990559f,0.159335f,0.0857937f,0.2015877f,-0.3235406f,0.248168f,0.1363369f,0.04150427f,0.3379768f,0.3767217f,0.2358923f,-0.02318394f,-0.02906843f,-0.1422365f,0.109678f},
+		{1.041905f,-0.6518732f,0.2234791f,0.3780357f,-0.4969625f,-0.02206412f,-0.1433974f,-0.3411052f,-0.8376134f,-0.1775646f,-0.3775872f,-0.4930523f,-0.3677571f,-0.06966982f,-0.4156051f,-0.5055231f,-0.2070792f,-0.4923179f,0.5326089f,-0.1917148f,1.252035f,-0.570173f,0.1083799f,0.07055002f,0.3211525f,0.8035716f,0.4481813f,0.4446938f,-0.1228346f,-0.04292975f,-0.3476296f,0.1630962f},
+		{1.001431f,-0.347901f,0.1766697f,0.2817914f,-0.3457257f,0.08629483f,-0.09818596f,-0.1747179f,-0.5658889f,-0.1541862f,-0.263937f,-0.3420277f,-0.2675684f,0.3261311f,-0.2026295f,-0.6090816f,-0.1258208f,-0.2051771f,0.5048192f,0.6776623f,0.4396928f,-0.2744822f,0.2664678f,0.2631738f,0.4528521f,0.935572f,0.2692429f,0.48499f,0.02831367f,0.05775292f,-0.306857f,0.5879679f},
+		{5.812586e-42f,2.051501e-42f,3.46401e-42f,3.643376e-43f,-2.578389e-43f,-1.277984e-42f,-2.858649e-43f,9.775458e-42f,-5.885454e-43f,-3.19496e-43f,3.026805e-43f,6.95044e-43f,-7.847271e-43f,3.363116e-43f,3.256618e-42f,-3.542483e-42f,4.484155e-43f,4.018924e-42f,-2.60081e-42f,-6.838337e-43f,-1.872135e-42f,7.791219e-43f,1.362062e-42f,-2.965148e-42f,3.923636e-43f,-3.727454e-42f,-1.872135e-42f,9.52883e-43f,3.026805e-43f,8.531105e-42f,3.75548e-43f,-9.136466e-43f},
+		{-6.053609e-43f,0.0f,-2.483101e-42f,1.575059e-42f,9.977245e-43f,7.398856e-43f,-2.01787e-43f,-1.081802e-42f,-1.569454e-43f,6.782285e-43f,3.04362e-42f,-7.286752e-43f,-3.536877e-42f,-7.656695e-42f,-7.297962e-42f,-4.484155e-43f,6.502025e-43f,1.188301e-42f,-3.867584e-43f,-3.47522e-43f,2.090737e-42f,4.013319e-42f,7.623064e-43f,2.634441e-43f,-1.520404e-10f,-2.785781e-42f,2.073922e-43f,5.179199e-42f,-5.324934e-43f,-4.394472e-42f,6.165713e-43f,1.59748e-42f},
+		{1.070592e-42f,4.32721e-42f,3.430379e-42f,8.631999e-43f,1.149065e-42f,-1.423719e-42f,-4.596259e-43f,1.180061e-40f,8.183583e-43f,2.746545e-43f,1.827293e-42f,-7.567012e-43f,5.100726e-43f,8.631281e-39f,-3.47522e-42f,3.531272e-43f,2.342971e-42f,5.49309e-43f,-5.605194e-43f,-1.687163e-42f,-5.997557e-43f,1.300405e-42f,-4.596259e-43f,-5.759601e-35f,5.549142e-43f,-9.416726e-43f,1.793662e-43f,7.2307e-43f,-2.948332e-42f,1.681558e-44f,4.764415e-43f,-8.239635e-43f},
+		{0.1613457f,-0.05587162f,0.1120099f,-0.07439187f,0.06246747f,0.09941889f,0.01816409f,-0.0001385987f,-0.12035f,-0.165219f,0.03482285f,-0.08319965f,0.1819945f,0.01383782f,-0.08774039f,-0.0200341f,0.02830839f,0.1331273f,-0.2335585f,0.06161869f,0.09630457f,-0.05265623f,0.1249209f,-0.1630822f,-0.002942125f,-0.3900368f,-0.1887227f,-0.01243244f,0.0891319f,0.08139153f,-0.06636985f,-0.04435379f},
+		{-0.062273f,0.06903728f,0.003272681f,0.009971698f,-0.09785154f,0.0005669842f,0.07187612f,0.05099941f,-0.08154118f,0.05728576f,-0.004318361f,0.00652557f,-0.007335338f,0.002369027f,-0.05197602f,-0.03605443f,-0.02278802f,-0.04972231f,-0.06923621f,-0.04201394f,0.07176028f,-0.11342f,0.07598878f,0.01044932f,0.06251914f,0.1247766f,0.01769001f,-0.006922391f,-0.03209125f,-0.1198603f,-0.001833066f,-0.02392181f},
+		{-0.01157558f,-0.1999111f,-0.3348354f,0.1453336f,-0.1875241f,0.0543806f,-0.1058053f,-0.1565456f,0.1332703f,0.1732651f,0.05728719f,0.04246356f,-0.1542322f,-0.06611326f,0.05874685f,-0.01510821f,0.1015573f,-0.1182074f,0.1153721f,0.2590526f,0.1680846f,-0.00155421f,-0.03004483f,0.08819171f,-0.144984f,-0.01013484f,0.03236595f,0.00248479f,0.01061719f,-0.03417426f,-0.005219806f,-0.01357811f},
+		{0.1429775f,0.05594898f,0.07922134f,-0.02028996f,0.01234939f,0.07106937f,-0.05045523f,0.1511082f,-0.08655953f,0.01878613f,-0.06174478f,-0.03571083f,-0.04254662f,-0.07596532f,-0.02480842f,-0.03075897f,-0.02295369f,-0.01735372f,-0.08366142f,0.004209244f,-0.07616442f,0.0917902f,-0.1569979f,-0.05000462f,0.04040442f,0.09263839f,-0.004141573f,0.04389585f,0.04137232f,-0.06485805f,-0.02464894f,0.03337915f},
+		{0.1613573f,0.001331543f,-0.1651766f,0.01618923f,0.05197477f,0.1366117f,0.0474527f,-0.06257503f,-0.007116292f,0.03713174f,-0.03069442f,0.02924798f,-0.002642742f,-0.08116673f,-0.03449909f,0.02683134f,0.02877979f,-0.01473843f,0.09641915f,0.009759484f,0.0136531f,-0.05626635f,0.008526672f,0.04017268f,0.03754615f,-0.07646959f,-0.006414435f,-0.05193963f,0.06900036f,-0.04873557f,-0.0712546f,0.1269991f},
+		{0.01440015f,0.01353964f,0.06730863f,-0.005462159f,-0.02231956f,-0.03809769f,-0.06677144f,-0.04145321f,-0.002988147f,0.03977195f,-0.04816449f,-0.006258739f,0.06196428f,0.001010081f,-0.01074624f,0.03637456f,0.04221072f,-0.04215774f,-0.05471887f,0.06921235f,-0.0273684f,0.09744823f,-0.07747895f,0.005086873f,0.04420404f,-0.0244465f,0.04399171f,-0.01188651f,-0.03689537f,-0.04108084f,-0.004876931f,0.0209366f},
+		{-0.007430763f,0.0236485f,0.1043718f,0.1434954f,0.175633f,-0.04800401f,-0.08838742f,0.007213007f,-0.009776047f,-0.1769842f,0.1358795f,-0.1186556f,0.06777169f,-0.03133922f,-0.1170744f,-0.1761735f,0.129394f,0.2081961f,-0.0745863f,0.05834715f,-0.05669451f,-0.05424121f,-0.1280577f,-0.06398964f,0.1409814f,0.1896671f,0.1377013f,0.03083789f,-0.09962881f,-0.1620138f,0.1128727f,-0.08924913f},
+		{0.1226091f,-0.03888562f,-0.01765705f,0.1209857f,0.1194117f,0.03349522f,0.09085067f,0.01739157f,0.1132635f,0.165191f,-0.03068181f,-0.06522104f,-0.03842737f,-0.1405523f,-0.005102402f,0.07364525f,-0.1175941f,-0.0360545f,0.0330217f,0.02105072f,0.1314744f,0.06106234f,-0.009111417f,-0.100239f,0.003923655f,0.1340178f,0.1430508f,0.0561302f,-0.04148538f,-0.1161382f,0.1697429f,-0.06512999f},
+		{-0.06096131f,-0.04543683f,-0.06597428f,-0.0661555f,0.08419808f,0.02996377f,-0.1314227f,-0.05218811f,-0.02567299f,-0.02064163f,-0.0058357f,-0.05700056f,0.07694766f,-0.02295523f,0.03479013f,-0.04568038f,0.09433933f,0.02164965f,0.09722125f,-0.09643587f,0.1358878f,0.1016628f,0.01228735f,0.04239671f,-0.0434953f,0.008447069f,-0.1035708f,-0.05082288f,0.1733112f,-0.1135289f,-0.07194437f,-0.149325f},
+		{0.04704158f,-0.126206f,0.1441033f,0.1063678f,0.001298732f,-0.02247316f,0.06113571f,-0.2094247f,-0.03962054f,0.2522942f,0.1328208f,-0.09368066f,0.04851523f,0.04194232f,0.1140003f,-0.001297112f,0.1306643f,-0.03614037f,-0.2224531f,-0.04479652f,-0.01754671f,-0.0897563f,-0.05883024f,-0.07180222f,-0.01799551f,-0.01299441f,-0.09502476f,0.04529102f,-0.004645259f,-0.02667202f,0.09378307f,-0.04866527f},
+		{0.01433458f,-0.03082036f,-0.2241074f,-0.01674653f,-0.01143694f,-0.003097832f,0.05457225f,0.2145095f,0.04709169f,-0.08818387f,-0.151315f,0.01987643f,0.06048357f,0.04057022f,0.1199937f,-0.08907218f,0.1206866f,0.03859034f,-0.04017589f,-0.01233747f,-0.05175947f,-0.09689488f,0.03004126f,-0.0414105f,0.1463002f,0.02088959f,0.1220788f,-0.1010658f,0.09858483f,0.1198725f,-0.0675647f,0.0432534f},
+		{0.1087634f,0.04787877f,0.008153254f,-0.07102037f,0.04745584f,0.003430801f,-0.05721704f,-0.08917689f,-0.01523663f,-0.0302784f,0.002550433f,-0.09397592f,-0.04275995f,0.05342589f,-0.005289633f,0.002836459f,-0.01288901f,-0.1097011f,-0.03705436f,-0.002832544f,0.03063256f,0.004748935f,0.1297452f,0.04027851f,0.07542174f,-0.2182333f,0.02234384f,-0.004223164f,-0.06994591f,-0.03730871f,0.167089f,0.02951949f},
+		{0.08171041f,0.1164605f,-0.1190875f,-0.2416308f,0.1733603f,0.09641582f,-0.02581231f,0.0904543f,0.03798272f,-0.1060477f,-0.07242195f,-0.01280052f,0.1000361f,-0.06160574f,0.03194563f,0.08327736f,-0.305571f,0.1951617f,-0.05512363f,-0.08626325f,-0.07664113f,-0.03448625f,0.05609557f,-0.135048f,-0.1000646f,0.02817285f,0.1088299f,0.1369803f,-0.0340714f,-0.1985344f,0.1592145f,-0.07470389f},
+		{0.005028783f,0.09258257f,-0.06406517f,-0.01207064f,0.1397841f,-0.1244258f,0.01011537f,-0.05642569f,-0.006611886f,0.05953915f,-0.0143044f,0.0450833f,0.1825218f,-0.09070316f,-0.1784941f,0.0450171f,-0.06902111f,-0.01028241f,0.03379918f,0.02675295f,-0.1094626f,0.05531523f,0.02195241f,-0.04829508f,0.06501478f,-0.02384679f,0.06028415f,-0.04774128f,0.08512107f,-0.02162943f,0.07102562f,-0.06450513f},
+		{0.09014548f,-0.07141457f,-0.139048f,0.1802506f,0.1672367f,0.08285545f,-0.03932427f,0.2393771f,0.04044704f,0.1199653f,-0.1137335f,-0.1303407f,-0.07589339f,-0.1007393f,-0.1604739f,0.1253676f,-0.06345273f,0.3445343f,-0.07016928f,-0.1719424f,-0.02913347f,0.02746916f,-0.01755009f,0.08996588f,-0.1074316f,-0.02010373f,0.1381147f,-0.02095339f,-0.0128853f,-0.01065619f,-0.05091009f,0.02821241f},
+		{0.09931172f,0.3138932f,0.09544419f,0.02582399f,0.1905999f,0.1434748f,0.0929701f,-0.2746958f,-0.04071187f,-0.01426227f,0.4426608f,-0.4998144f,0.05679752f,-0.219575f,-0.1408344f,-0.02258234f,-0.2349354f,0.04031161f,0.09789178f,-0.1689208f,0.2583454f,-0.3776204f,-0.3251372f,-0.06629185f,-0.07496484f,0.0758966f,0.1029555f,-0.1542225f,-0.2238165f,-0.3618759f,0.2608687f,0.1323034f},
+		{-0.04116187f,0.1715748f,-0.0774815f,0.09767118f,0.1948614f,-0.05424891f,0.006207115f,0.0386137f,-0.02537962f,-0.07651477f,0.2409151f,0.06199794f,0.1277703f,-0.01670725f,0.01242605f,0.07995037f,-0.01214609f,-0.3567531f,0.2080632f,0.1022349f,0.103753f,0.04403963f,0.04786086f,-0.08038975f,-0.09065615f,0.2308917f,-0.0942018f,-0.02006929f,-0.02883005f,-0.2370853f,-0.05622301f,-0.2547054f},
+		{0.06811725f,-0.3065452f,-0.2267774f,0.026286f,-0.05493965f,0.1881437f,0.1094652f,-0.1225583f,-0.06481203f,-0.3754688f,0.250802f,0.0792961f,0.1719811f,-0.04479039f,0.1099904f,0.1119401f,-0.2325021f,0.2168572f,-0.03028717f,0.06174957f,0.2171424f,0.1007609f,-0.08416729f,-0.1120374f,0.03237431f,0.05934728f,0.2270728f,0.06225039f,2.768241e-05f,-0.008037964f,-0.185236f,-0.1307966f},
+		{0.1427964f,-0.2224288f,-0.24009f,0.1610868f,0.01018694f,0.04585969f,0.02665222f,0.1428189f,-0.04088307f,-0.03070572f,0.1105955f,-0.3536919f,0.1738078f,0.2715106f,0.007518533f,-0.0200165f,0.1156444f,-0.06381429f,-0.05406578f,-0.1186363f,-0.01457908f,0.1373227f,-0.2335855f,-0.215241f,0.1846052f,0.1370125f,0.2116025f,0.02365143f,-0.01858797f,0.01913523f,-0.1916344f,0.1102533f},
+		{0.09242717f,0.04239425f,0.01162784f,-0.01761077f,-0.1028376f,-0.02012679f,0.0627592f,0.06164129f,0.06252143f,0.01914284f,-0.01186514f,-0.08038623f,-0.0009013047f,0.1327755f,0.02479153f,-0.04911393f,-0.04191101f,-0.01156307f,0.1849053f,0.09009716f,-0.04848202f,0.0009678724f,0.1535791f,0.08063748f,0.1274446f,0.128617f,0.1312711f,0.0551346f,-0.05714744f,-0.1537732f,0.01193419f,-0.01291f},
+		{0.06584065f,-0.1657128f,0.07526411f,0.1629836f,-0.04686411f,-0.1047339f,-0.1340457f,0.1034579f,-0.1359644f,0.06911542f,-0.01216786f,-0.180003f,0.09400906f,-0.06959639f,-0.05864202f,-0.03973052f,-0.04091658f,0.02130831f,0.09698241f,0.07330385f,0.1437375f,-0.005387737f,-0.04909864f,0.07037854f,-0.1052653f,-0.02075697f,-0.01444328f,-0.1192333f,-0.02878897f,-0.1211772f,-0.03070067f,0.02865955f},
+		{0.05027882f,-0.1315832f,0.00486834f,0.08804848f,0.06442568f,0.09082807f,0.05552208f,-0.06946421f,-0.06036721f,0.01386801f,0.1614605f,-0.04458021f,-0.20701f,-0.09470736f,-0.026177f,-0.1795446f,0.1155595f,0.008519875f,-0.02402237f,0.1116604f,0.1498361f,-0.03824201f,0.03776653f,-0.137539f,-0.02892911f,-0.04792302f,0.115539f,0.1347258f,-0.01254901f,0.08028354f,0.1476608f,0.1115788f},
+		{0.2072354f,0.1362559f,0.03616837f,0.2206211f,0.005692299f,0.09862353f,-0.09357166f,-0.1604583f,0.002061557f,-0.1454362f,-0.04106906f,-0.01034647f,-0.119488f,-0.124138f,0.03517632f,0.02772017f,0.03804346f,-0.007602435f,0.151029f,0.173503f,0.06378607f,-0.1029036f,0.03873367f,-0.05111468f,0.01362672f,-0.07046222f,0.04539739f,-0.1002411f,-0.06434327f,-0.048797f,-0.04731647f,0.03431029f},
+		{-0.02883937f,-0.1198304f,0.1306804f,-0.1586483f,-0.1026664f,-0.1761331f,-0.1620186f,0.01710639f,0.1033627f,-0.2434572f,0.04976961f,0.01464358f,-0.004832546f,-0.1549811f,0.393413f,-0.02126821f,-0.01752949f,-0.3207237f,-0.03274333f,0.2316554f,0.03164758f,0.03383696f,-0.03272377f,-0.0613199f,-0.003971792f,0.2160673f,-0.1115625f,-0.2343808f,0.2753647f,0.4367844f,-0.0646168f,-0.07488918f},
+		{0.2608189f,-0.1661583f,0.03953667f,0.1589433f,0.05342044f,0.1043466f,-0.2914298f,0.1173102f,0.07487933f,0.09327896f,0.1505727f,-0.3004857f,0.07462642f,0.06772336f,0.001382544f,-0.1134064f,0.2091371f,0.06323844f,0.08795322f,-0.1385743f,0.08996958f,0.1377055f,0.06609658f,-0.05371974f,0.02117262f,-0.1164763f,0.3174488f,-0.005974931f,-0.01846823f,-0.2744982f,0.2707088f,0.01174198f},
+		{0.2009027f,0.06015916f,0.01667988f,0.09885542f,0.05396793f,-0.09231948f,-0.1482063f,0.2096068f,-0.02017329f,0.1479435f,0.04274785f,-0.01529859f,0.07630657f,-0.06919675f,0.03238561f,0.0237431f,0.04448324f,0.09128068f,0.1641795f,-0.2168912f,0.1063566f,0.1025388f,0.0983992f,-0.07024421f,0.1230597f,0.07706226f,0.1997416f,0.1046105f,0.03402549f,-0.213076f,-0.04712382f,-0.09082301f},
+		{-0.02413825f,0.1203327f,-0.12885f,0.1352932f,0.1568687f,-0.2244499f,-0.04885347f,0.03434112f,-0.09433207f,0.09562577f,-0.02854948f,-0.1091904f,0.2472202f,0.07466511f,-0.2765574f,0.07800373f,-0.02932995f,0.08151979f,0.0929672f,-0.219048f,0.08588201f,0.2004738f,0.01565969f,0.2040648f,0.1014028f,0.06192654f,0.08852221f,0.1830998f,-0.06500404f,-0.298932f,-0.1632762f,-0.2560399f},
+		{-0.07766718f,0.4031424f,0.03983252f,0.004996201f,0.2267923f,-0.1204809f,-0.1226896f,-0.0663885f,-0.1669202f,0.1325452f,0.2491563f,0.05484542f,-0.1607621f,0.1479448f,0.1802839f,0.1264327f,-0.1437902f,-0.1072155f,-0.06444082f,-0.3608606f,-0.09057683f,0.209074f,-0.008753707f,-0.06722281f,0.008335671f,-0.04674906f,-0.1180718f,-0.2396282f,-0.2955107f,-0.02068342f,0.2583544f,0.07931266f},
+		{-0.1378046f,0.2599763f,-0.07248671f,-0.1824892f,-0.1145595f,-0.08471237f,0.02190474f,-0.1769037f,-0.0809188f,-0.0132253f,0.02789991f,0.1452226f,0.1317824f,-0.04478236f,0.05848884f,0.1537416f,-0.2994554f,0.1802995f,-0.1170397f,-0.03155692f,-0.1056047f,0.1431845f,-0.04044976f,-0.09441732f,0.05207841f,-0.003881611f,-0.1211272f,0.002465247f,-0.006741295f,0.01784571f,0.3144117f,-0.1101484f},
+		{-0.1563392f,0.1808989f,-0.09394243f,-0.1630273f,-0.009708072f,-0.1518363f,-0.1382153f,0.195218f,-0.09377738f,0.1589087f,-0.106955f,0.2767793f,0.1547755f,-0.1025868f,-0.1196723f,-0.05920892f,-0.1353128f,0.02310519f,-0.07288359f,-0.07542305f,-0.1335849f,0.357475f,0.2337127f,-0.2672112f,0.03085603f,-0.03327827f,0.006653167f,-0.04865099f,0.101637f,-0.02770569f,-0.1282109f,-0.09464141f},
+		{0.249511f,-0.1443342f,-0.2482688f,0.5608014f,-0.218751f,-0.04395861f,0.1518534f,0.3232466f,0.1890359f,0.1003575f,-0.1396182f,0.1857105f,-0.0215338f,-0.5551976f,0.03463805f,0.1585437f,0.2741231f,0.4656528f,0.2244626f,-0.2074511f,0.1535947f,0.4088496f,0.3099139f,-0.1133841f,0.0218867f,-0.2742973f,0.148508f,-0.133677f,0.1562677f,-0.5069606f,0.0435705f,0.02360711f},
+		{0.3864647f,0.01007493f,0.1389356f,0.2631985f,-0.03871383f,-0.120437f,-0.05562298f,-0.06358097f,0.242475f,0.03683982f,0.01632318f,0.2712411f,0.1495347f,-0.7585811f,0.4079969f,-0.1281659f,0.104915f,-0.0124029f,0.07630611f,-0.3864415f,0.1556801f,0.6122427f,-0.05443064f,-0.3641321f,0.1744688f,-0.643441f,0.1426867f,0.3023016f,-0.2715679f,-0.5936962f,0.003425832f,0.04260096f},
+		{0.2064696f,0.2873108f,-0.2273171f,0.4456113f,0.07865337f,-0.007471112f,-0.05555499f,0.3455771f,-0.2770649f,0.3768619f,0.1635786f,0.3630228f,0.4637293f,-0.2917221f,0.06988638f,0.08427557f,-0.07843446f,-0.3285303f,-0.05296331f,-0.4274665f,0.1003674f,0.04593433f,-0.1072041f,-0.1166909f,-0.02582601f,-0.06696057f,-0.07859109f,0.1754709f,0.07275512f,-0.3116792f,-0.2412927f,0.08525021f},
+		{-0.2228092f,0.2268465f,-0.2610473f,-0.2394884f,-0.09928153f,-0.1418072f,0.2220572f,0.4514864f,0.291663f,-0.05405221f,0.3242504f,0.5537689f,-0.0675311f,-0.4772496f,0.4537243f,0.1867342f,0.1513298f,0.4400674f,-0.113768f,-0.3545268f,0.08393497f,0.2698068f,-0.4086773f,0.1487366f,-0.02955926f,-0.2873591f,-0.3391642f,-0.1490272f,-0.05591381f,-0.2724222f,0.427744f,-0.105203f},
+		{-0.01126515f,0.1496902f,-0.146858f,-0.2811283f,0.1773777f,-0.0917107f,0.6141717f,0.4905449f,-0.4278617f,0.186335f,0.6857342f,0.2064282f,0.2709473f,-0.3516772f,0.6924652f,-0.1425093f,0.4848504f,0.2502138f,0.04087644f,-0.2058021f,-0.1597293f,0.4617399f,-0.7857626f,-0.04613395f,0.169201f,-0.0440108f,-0.2316475f,-0.5628163f,0.0009463335f,-0.2207948f,-0.1165724f,-0.2316676f},
+		{0.3384374f,0.4862679f,-0.4247066f,-0.1453786f,-0.3350208f,-0.06104674f,0.163506f,0.4488141f,0.2698894f,0.2737418f,-0.2870249f,0.3705415f,0.4469639f,-0.208308f,0.4767393f,-0.2075329f,0.06886071f,0.04372415f,-0.1138494f,-0.3688492f,0.2041063f,0.5620422f,-0.629143f,-0.1747269f,0.3578494f,-0.09029731f,-0.08030608f,-0.2728086f,0.3392072f,-0.3824085f,0.8069322f,-0.5867265f},
+		{0.02449319f,0.0291175f,-0.175985f,-0.4031543f,0.272374f,-0.075734f,0.1243489f,0.1836534f,-0.2879471f,0.2552088f,0.4990648f,-0.08026505f,0.08296539f,-0.1179894f,0.1862637f,0.1124509f,0.1652029f,0.5352653f,0.06373219f,-0.03507441f,-0.1584132f,-0.06325053f,-0.7714618f,0.1385666f,-0.2182694f,0.002748322f,-0.6209228f,-0.1897944f,-0.18457f,-0.03119873f,0.6046976f,-0.0463957f},
+		{0.02184164f,0.3177709f,-0.38673f,-0.4200824f,0.2926697f,-0.1528067f,0.1210814f,0.4964948f,-0.0926225f,0.1663968f,0.5141289f,0.3568845f,0.1646058f,-0.2089698f,0.06390968f,0.02699714f,0.05179963f,0.3294296f,0.1954756f,-0.08888076f,-0.1048753f,0.3121965f,-0.7228881f,-0.2875642f,-0.2015606f,-0.0729695f,-0.176187f,-0.09440513f,-0.04639596f,-0.01393263f,0.07728568f,-0.5250912f},
+		{-0.05574907f,0.4266812f,-0.03360389f,-0.5365041f,0.09638023f,-0.1286995f,-0.1421959f,0.1580553f,-0.1585666f,0.0497607f,0.3630754f,0.1218454f,0.4564553f,-0.3672107f,0.0841605f,0.2782561f,0.03694325f,-0.1291464f,-0.1088308f,-0.008201235f,-0.3881474f,0.3863207f,-0.7760667f,-0.3458727f,-0.08811272f,0.1737784f,-0.2941276f,-0.180672f,0.2405609f,-0.04154449f,0.1565268f,-0.6663543f},
+		{0.002635564f,0.001023224f,-0.02115968f,-0.09298728f,0.1009415f,0.0696859f,0.05837492f,0.04156025f,0.01657362f,-0.009365221f,0.01051192f,0.09773345f,-0.09054007f,-0.04185394f,0.07597619f,-0.04132609f,0.01659021f,-0.1955031f,-0.03590187f,0.01451855f,0.1165982f,-0.0495099f,-0.06387398f,0.0504112f,-0.011689f,-0.1852979f,0.04594047f,-0.1854409f,0.03972649f,-0.001328925f,0.007219569f,0.06461742f},
+		{0.0623167f,0.05466356f,-0.02090363f,-0.1144629f,-0.1156189f,-0.122055f,0.05372316f,-0.07384018f,-0.05571247f,-0.02475071f,-0.02449842f,0.008923136f,-0.00745285f,0.07250897f,0.06104276f,-0.01250544f,-0.07416558f,0.05206268f,-0.0667761f,0.1109938f,-0.1622567f,-0.06495471f,-0.03195063f,0.05322041f,-0.02336087f,0.1649185f,0.004046152f,-0.04974541f,0.01564932f,-0.03638796f,-0.03763152f,-0.08524349f},
+		{0.03988428f,-0.06610083f,0.07539821f,0.0642496f,-0.005837379f,-0.001953743f,0.1026583f,0.1154812f,0.1009986f,-0.07463756f,-0.1250721f,0.04976205f,-0.1045313f,0.1073072f,-0.01833405f,-0.03722186f,-0.1226719f,0.2766653f,0.07181333f,0.05097618f,0.07411364f,-0.118535f,-0.002283436f,-0.08976784f,0.007388102f,0.1062576f,-0.124194f,-0.008891563f,-0.007436736f,0.04297872f,-0.06848606f,0.03721926f},
+		{0.1370679f,0.0286732f,-0.2110611f,-0.001420508f,0.08679833f,-0.05882165f,-0.02934051f,0.002648924f,-0.0278268f,0.04376067f,-0.08990003f,-0.09713002f,-0.1558722f,-0.04818733f,0.1866295f,0.04308726f,0.1724305f,0.0519619f,-0.06555912f,-0.007994853f,0.07291114f,-0.00684148f,-0.1686671f,0.1692442f,0.009853058f,0.00156728f,0.1677702f,0.07851335f,-0.02131451f,0.06784899f,-0.2696197f,0.02904804f},
+		{0.01423318f,0.1219756f,0.03159691f,0.06672414f,0.02544579f,0.00158196f,0.2329565f,-0.08522564f,0.04545872f,-0.029682f,-0.02727392f,0.2058453f,-0.009153269f,-0.001720639f,0.03817574f,-0.0210587f,-0.1033128f,0.05093642f,0.06745131f,-0.03488275f,-0.03655684f,-0.07776106f,-0.1070511f,0.03430824f,-0.1363469f,0.01501339f,-0.05520671f,0.05838174f,-0.05687643f,0.03750756f,0.04533038f,-0.04606801f},
+		{-0.04310646f,0.1122552f,-0.07189661f,0.05708192f,0.06740143f,0.1308618f,0.1163358f,-0.1034887f,0.05628816f,-0.1890311f,-0.06844439f,-0.02499726f,-0.06939138f,0.1034773f,0.005375385f,-0.09494974f,0.02049136f,0.03806292f,-0.188524f,0.0706159f,-0.1935403f,-0.009172129f,-0.06273938f,0.02703542f,-0.0322051f,0.132256f,0.04264718f,-0.03025569f,-0.1195826f,0.003672889f,0.03944289f,-0.07554426f},
+		{0.2962591f,0.1159058f,0.02410493f,0.2979974f,0.1786886f,-0.0798912f,-0.05134274f,0.02052224f,0.1706633f,-0.3564815f,0.008528784f,-0.2416192f,-0.1541332f,0.08286279f,-0.002494479f,0.03384929f,-0.06900588f,0.01640825f,-0.1859379f,-0.1387498f,0.007144233f,0.03676821f,-0.1130479f,0.1315159f,-0.16163f,-0.09154502f,-0.03129809f,-0.1349193f,0.04110041f,-0.0920307f,-0.2605614f,0.2450685f},
+		{0.3925778f,-0.0260767f,-0.001087036f,-0.5588612f,-0.3361267f,0.5811349f,0.02752281f,0.2276362f,0.4618188f,0.09892336f,-0.5775281f,-0.04088998f,-0.366736f,-0.2008606f,0.1132766f,-0.04340374f,0.1520422f,0.09274656f,0.3308171f,0.06973012f,0.2566666f,0.3226079f,-0.4624793f,0.3226095f,0.3657508f,0.3815652f,-0.2534369f,-0.2049353f,0.2658868f,-0.09345591f,-0.3135366f,-0.06076151f},
+		{-0.01495432f,-0.07638773f,-0.04035395f,-0.09967244f,0.01587746f,-0.05572523f,-0.0622973f,-0.08058118f,0.09004931f,0.0652291f,-0.009327477f,-0.05201088f,-0.04657834f,0.1345109f,-0.206291f,0.01423898f,0.1742967f,0.04550091f,-0.04083966f,-0.0927769f,-0.06836835f,-0.004677733f,-0.02222197f,0.0431097f,0.08840322f,-0.05485339f,-0.1343358f,-0.06559025f,0.1339633f,-0.1456116f,0.1724043f,-0.03461158f},
+		{0.1419625f,0.1971636f,-0.1827491f,-0.03225989f,0.1915709f,0.1927913f,-0.1025718f,-0.03445825f,0.03103545f,-0.1610067f,-0.2198901f,-0.0241203f,-0.035345f,0.2323222f,-0.1275307f,0.1450371f,0.1324569f,-0.01457747f,-0.135734f,-0.02389162f,-0.0262893f,-0.2390326f,0.07747636f,0.08239823f,-0.2419792f,-0.06085849f,-0.201787f,-0.06329055f,0.06382924f,-0.232224f,-0.03972769f,-0.03665441f},
+		{0.2542947f,-0.3866721f,0.06889124f,-0.100384f,0.1092148f,0.1918371f,-0.1274966f,0.004177615f,-0.139674f,0.02590933f,-0.207243f,-0.07088149f,-0.03774832f,-0.2601213f,-0.2762769f,-0.2133652f,-0.1843014f,-0.09725323f,0.09193946f,0.09666779f,-0.2619479f,-0.1369222f,-0.2829102f,0.09601805f,-0.134505f,-0.1876284f,-0.09478644f,-0.3723371f,-0.1579384f,-0.3314116f,-0.1143347f,0.1163f},
+		{0.06449836f,0.2345006f,-0.1353956f,0.1136182f,-0.005736919f,0.09136674f,0.2569788f,0.1910611f,-0.08594159f,-0.1719569f,-0.3875898f,-0.04097696f,-0.09982886f,0.2829393f,-0.2516495f,-0.1453964f,-0.0980026f,0.5257142f,-0.1343109f,-0.03079029f,-0.2005571f,-0.3359314f,-0.2690155f,0.05013928f,-0.1506046f,-0.01180934f,-0.3244865f,-0.342468f,0.06088581f,0.172545f,-0.297238f,-0.1122303f},
+		{0.1002515f,0.2225831f,0.3248994f,-0.2306523f,-0.4769659f,-0.01703127f,0.2430469f,0.2342857f,-0.4308339f,-0.0628f,-0.1656713f,0.1431772f,0.2320359f,-0.09544223f,0.1550289f,-0.3943311f,-0.0714652f,0.07513679f,-0.07316996f,0.03876692f,-0.09801125f,-0.0996583f,0.02460361f,-0.005755384f,0.215911f,0.3433346f,-0.1159338f,0.268656f,0.09614882f,-0.1680878f,-0.213721f,0.2215816f},
+		{0.285201f,0.1733481f,0.1012633f,0.146728f,-0.07556546f,0.1601864f,0.1228327f,0.215834f,-0.4021866f,-0.09649221f,-0.05013931f,0.04673574f,0.1237604f,0.4515754f,-0.2066525f,0.1349927f,-0.1406571f,0.2025889f,-0.1610464f,-0.05660154f,0.03775559f,-0.06073117f,-0.1651252f,0.1785666f,0.1045014f,-0.2713194f,0.05161078f,-0.04976772f,0.01600721f,0.1279086f,-0.04565148f,0.1367907f},
+		{-0.02979007f,-0.05719186f,-0.02885774f,-0.06286239f,-0.06393252f,-0.1076845f,0.1618959f,0.005517867f,-0.1410887f,0.06724176f,0.03373264f,0.01587092f,-0.08469716f,0.06524131f,-0.1050756f,-0.2076149f,-0.0258411f,0.04746541f,-0.05209347f,-0.1283198f,0.07967214f,-0.0143862f,-0.1985611f,-0.2492432f,-0.215667f,-0.06480733f,0.07299194f,0.0885046f,0.01323396f,0.0001774802f,-0.1138033f,-0.2493007f},
+		{0.4031794f,0.009378935f,0.1083022f,-0.02109598f,-0.07390346f,0.08526924f,0.1394727f,0.2671303f,-0.03147136f,-0.08123451f,-0.1862984f,-0.2330038f,-0.1196308f,0.03107221f,-0.03735188f,-0.07511853f,0.01129876f,0.0998987f,-0.04291704f,-0.1697194f,0.1459798f,-0.2088103f,0.0491243f,0.1848106f,0.2293881f,0.1387741f,-0.003242113f,0.01326805f,0.1241624f,-0.1236927f,-0.02028703f,0.05441577f},
+		{-0.04269857f,0.15956f,-0.009564012f,0.103756f,-0.4066837f,-0.07543658f,-0.01405107f,-0.2687302f,0.1883815f,0.1384044f,-0.4264686f,0.3462946f,0.1399847f,0.04879885f,0.05709132f,0.248253f,-0.5327554f,-0.2366745f,0.128619f,0.03409586f,-0.1898678f,-0.06124759f,0.2131045f,0.1042756f,-0.4142136f,0.0599052f,0.2556101f,-0.01928464f,0.2258466f,-0.09213504f,-0.06458421f,-0.3112932f},
+		{-0.07990492f,-0.1038575f,0.1642864f,-0.04395347f,0.02956218f,-0.1597417f,-0.1202825f,-0.1494442f,0.1566097f,-0.005136973f,-0.0107786f,-0.08639976f,0.03403256f,0.1452875f,0.01671733f,0.2121565f,0.0439537f,-0.02784657f,0.005978569f,-0.03853901f,0.06712098f,-0.1549894f,-0.08845409f,-0.08217409f,-0.009050647f,-0.1772734f,-0.1033938f,-0.07448217f,-0.1262423f,-0.03540424f,-0.01488217f,-0.08006459f},
+		{-0.0523339f,0.09633362f,0.103364f,-0.06341252f,0.1845265f,-0.1236248f,-0.1337012f,0.02180726f,-0.0326842f,0.2208876f,0.165479f,-0.00637998f,-0.04170699f,-0.02567979f,0.06768482f,-0.01300749f,-0.05379546f,-0.0268055f,0.08597482f,0.05486493f,0.01064939f,0.02944546f,-0.05199199f,-0.1275126f,-0.03684454f,-0.08134489f,-0.005701425f,0.07454342f,-0.1168041f,-0.1064938f,-0.02761667f,0.1648934f},
+		{0.2030019f,-0.0593118f,0.2046726f,-0.05901359f,0.09442854f,-0.3045318f,0.1340358f,-0.3216794f,0.08895894f,-0.005636222f,0.1909103f,-0.004161198f,-0.0863883f,0.6050497f,-0.290783f,0.2366173f,0.1234968f,-0.1439593f,0.4938811f,-0.4053337f,-0.1384621f,-0.1189598f,-0.03749899f,-0.2654776f,-0.3775297f,-0.4769912f,0.2167421f,0.3623119f,-0.7373323f,-0.2005988f,0.3432545f,-0.06468319f},
+		{-0.191201f,-0.02520633f,0.1333129f,-0.05130842f,-0.1156216f,-0.003907409f,-0.08461203f,-0.1788028f,0.1264092f,0.06927371f,-0.1585263f,-0.02952651f,0.008084178f,0.145506f,0.0330408f,0.2064612f,-0.08413536f,-0.05815873f,-0.09595161f,0.06995112f,-0.09552148f,-0.1246257f,-0.006582033f,0.003457211f,-0.007545832f,-0.1688223f,-0.1073804f,-0.1174053f,-0.01942743f,0.07708474f,-0.05619167f,-0.07807317f},
+		{0.1181415f,-0.0450072f,-0.007862448f,0.08509108f,0.02538583f,-0.06769551f,-0.1824612f,0.002995577f,-0.03202801f,0.1294225f,-0.01735236f,0.04802947f,-0.01361591f,-0.1728982f,0.09879566f,0.02935154f,-0.06347667f,-0.04846184f,0.1082095f,0.1047294f,0.2343379f,0.03588931f,0.03345356f,0.005394461f,0.05473361f,0.07213373f,0.02472696f,0.1275181f,-0.004978533f,-0.1733493f,-0.1065582f,0.08320315f},
+		{-0.3873768f,0.2222146f,0.1908251f,-0.1516174f,-0.2666074f,-0.1618598f,0.0181137f,0.6521173f,-0.7848552f,0.09250546f,0.01451211f,0.270642f,-0.2552206f,0.3426415f,0.2726951f,-0.7848491f,-0.207465f,0.2923723f,0.1368786f,0.3685714f,-0.256753f,0.1485988f,0.1910339f,0.2704642f,-0.2407319f,-0.1756979f,-0.02425326f,0.2996653f,0.1948263f,0.04357764f,0.01493411f,0.4484658f},
+		{0.5449686f,0.03524585f,-0.4655114f,0.2210106f,0.4644157f,0.1267738f,-0.008128584f,-0.08227737f,0.2135138f,-0.02989606f,0.1742217f,-0.2702562f,0.3683095f,-0.6564302f,-0.2158088f,0.2783881f,-0.03313426f,-0.09951039f,0.3192086f,-0.2972549f,0.3650157f,0.08273304f,-0.05206271f,-0.06822392f,0.2064408f,0.2020925f,0.264284f,-0.1684439f,0.07118062f,-0.5104183f,0.1087988f,-0.0505168f},
+		{0.1238335f,0.03492465f,-0.02142684f,0.1713194f,-0.3838116f,0.04984912f,-0.1898102f,-0.0001126909f,-0.4994982f,0.06707566f,-0.09926382f,0.09682972f,-0.1282289f,0.05024877f,0.1261231f,-0.2050039f,-0.1401731f,0.06292491f,0.3118331f,0.2631397f,0.1409872f,-0.003776055f,0.166514f,0.2602138f,0.227733f,0.1281666f,0.09642761f,0.2648461f,0.246566f,-0.02175214f,-0.1667251f,0.2308885f},
+		{0.09358525f,0.1218014f,-0.2090315f,-0.148155f,0.1412044f,-0.1443342f,-0.007987398f,0.3150293f,-0.07271376f,0.1051629f,0.2543469f,0.1421693f,0.1853116f,-0.305153f,0.109613f,0.01685999f,-0.04106959f,0.2472574f,0.1469505f,-0.2403743f,-0.1165171f,0.3542466f,-0.1518923f,-0.1326093f,0.05953841f,0.04736041f,0.06529325f,-0.05207887f,-0.07120845f,-0.3670632f,0.2885654f,-0.2589424f},
+		{-0.09032992f,-0.06535494f,0.244208f,0.04402944f,0.01482032f,-0.1264925f,-0.1091768f,-0.0910555f,0.188161f,0.03717436f,0.09915075f,-0.03990575f,-0.0693693f,0.08849639f,0.01475814f,0.100536f,-0.04326855f,-0.03508991f,0.02856117f,0.02296666f,0.1007166f,-0.04134632f,0.0009272766f,-0.06088579f,-0.09409351f,-0.1035966f,-0.04057066f,-0.07078732f,-0.07602918f,-0.01979486f,0.01222461f,-0.07986227f},
+		{-0.00129805f,-0.03550021f,0.1548649f,0.05250706f,-0.01964231f,-0.05343319f,-0.03563824f,-0.01057886f,0.108455f,-0.01461122f,0.09046017f,-0.01807825f,-0.08443233f,0.03762791f,-0.004143064f,-0.01467398f,-0.01513812f,-0.001701843f,0.0004549764f,-0.02040866f,0.07599322f,-0.01310036f,-0.02193592f,-0.03740938f,-0.05184512f,0.009364469f,-0.003784504f,-0.09161993f,-0.03149544f,0.01895748f,-0.0140376f,-0.09581199f},
+		{-0.04482532f,0.05585463f,-0.05330585f,0.07815193f,0.2833281f,-0.08571539f,0.02923107f,0.06145042f,0.09795513f,-0.1225044f,0.1407262f,0.02378793f,-0.02928707f,-0.05357548f,-0.0255147f,0.1592987f,-0.01245022f,0.1531443f,0.2696676f,-0.1200469f,0.11087f,-0.06987368f,0.07997856f,0.1285524f,-0.04984816f,0.2568474f,0.1462352f,0.05175039f,0.02835689f,0.07622613f,0.06483582f,-0.06820229f},
+		{0.09400201f,-0.01050014f,-0.05115333f,0.09247359f,0.002295729f,-0.1186031f,-0.1670854f,0.05838389f,-0.1197142f,0.167883f,0.01861599f,-0.01582321f,0.07142007f,-0.1049717f,-0.0001052894f,-0.04147723f,-0.1070106f,-0.04876111f,0.2462915f,0.00675243f,0.1101121f,0.2448542f,0.09202139f,-0.1011862f,0.03284533f,-0.02441629f,0.07904091f,0.08166517f,-0.02223678f,-0.1208884f,0.04609777f,0.128931f},
+		{0.02065345f,-0.06540439f,0.2061978f,0.1755069f,-0.3901002f,-0.1327361f,-0.1012029f,0.325298f,-0.4290599f,0.02809474f,0.003702783f,-0.1115943f,-0.1333211f,0.05468538f,0.1757129f,-0.4817637f,-0.02369979f,-0.05397413f,0.1720478f,-0.1089112f,0.1130021f,-0.1065622f,0.1768759f,-0.1990793f,0.1374308f,0.1905397f,-0.05929997f,0.3921976f,0.1299637f,0.07273496f,-0.1997827f,0.340738f},
+		{0.08917777f,-0.02225337f,-0.006934663f,0.1010725f,-0.07653751f,-0.1345602f,-0.1324475f,0.05632536f,-0.4507335f,0.1763046f,0.216501f,0.1979367f,0.1030143f,0.00846994f,0.1917181f,-0.2028103f,0.1166362f,-0.1152265f,0.1653987f,0.1025642f,0.06420846f,0.1759989f,0.3957897f,-0.3134112f,0.5295495f,0.4357095f,0.0006358801f,0.2568255f,0.2319293f,-0.06121418f,0.2165602f,-0.009622011f},
+		{0.256864f,0.170825f,-0.3111223f,-0.1025324f,0.07706127f,0.05396929f,-0.09767611f,0.01517786f,-0.07652114f,0.066742f,-0.1323914f,-0.2339973f,0.5132506f,-0.5522314f,-0.1961833f,0.373158f,-0.1470496f,0.01048502f,-0.04239033f,-0.1596994f,0.1888929f,0.3449525f,-0.2503847f,-0.2602367f,0.1699441f,-0.03963323f,0.09551824f,-0.1319862f,0.07314532f,-0.1350531f,0.1683287f,-0.1491707f},
+		{-0.1713869f,0.3562624f,-0.2771175f,0.4137555f,0.08958701f,-0.1912817f,-0.07671061f,0.2919012f,-0.3830247f,0.1666828f,-0.0497623f,-0.02948386f,0.4442956f,-0.1552932f,-0.119087f,0.01024105f,-0.1407969f,0.286259f,0.1177329f,-0.195147f,0.1444034f,0.4369193f,-0.01276644f,-0.2193292f,0.02264326f,-0.6416811f,0.1838021f,0.1666413f,0.181115f,-0.004109113f,-0.1553781f,0.2145019f},
+		{0.4462423f,-0.08780605f,-0.2665603f,0.2040224f,-0.1693477f,0.1190683f,0.04911463f,-0.1251732f,-0.4560964f,-0.08191378f,-0.1527798f,-0.03295512f,-0.08691912f,-0.5759065f,0.02452897f,-0.2951902f,-0.1042181f,-0.1311959f,0.333347f,-0.3224751f,0.2679863f,-0.0687517f,0.3088856f,-0.0148617f,0.2729315f,0.3536143f,0.3588611f,0.4691836f,0.1261602f,-0.08634952f,-0.1700882f,-0.1716134f},
+		{-0.5301211f,0.5326917f,-0.1894489f,-0.4787441f,-0.1706165f,-0.1342241f,0.1521132f,0.6420385f,-0.4822497f,0.4588353f,0.5314455f,0.7883776f,0.3992529f,0.124434f,0.4394878f,-0.1801002f,0.006547892f,0.4315154f,-0.09262305f,0.2004299f,-0.2604362f,0.5859219f,-0.6100352f,0.03838243f,-0.1487308f,-0.3688256f,-0.5265954f,-0.2348095f,0.1530774f,0.2447007f,0.3859225f,0.2156937f},
+		{0.5563743f,-0.02953153f,0.1805868f,-0.0506173f,0.09034198f,0.3387367f,0.1401732f,-0.4480786f,-0.01368882f,-0.0939642f,-0.4770546f,-0.50045f,0.01750474f,0.315574f,-0.1920498f,-0.3225254f,-0.0866778f,-0.1453624f,0.09943673f,0.1079084f,-0.05310189f,-0.2619343f,-0.7557045f,0.2557405f,-0.01503428f,0.1585164f,-0.190086f,-0.2589098f,-0.1507718f,-0.005248215f,-0.4340167f,0.0244752f},
+		{-0.01349407f,-0.03931844f,0.1630357f,0.1134075f,-0.3396592f,0.1387763f,-0.08121711f,-0.005345683f,-0.278647f,0.02251519f,-0.1360266f,0.128941f,-0.2584296f,0.2555441f,0.07456087f,-0.1153203f,-0.007519423f,-0.02786291f,0.02501194f,0.291364f,0.07741427f,-0.2616158f,0.1021202f,0.1755851f,0.09545296f,0.06824815f,-0.02848522f,0.1712904f,0.229507f,0.2312878f,-0.2065903f,0.3973178f}
+	},
+	{-2.258612f,-1.635176f,1.78026f,-0.02856076f,0.8245067f,1.515192f,0.8284343f,-0.9326217f,2.436132f,-2.087992f,0.02465761f,-1.363245f,-1.171902f,0.2841492f,-1.051588f,0.3842669f,2.326391f,-0.3293288f,-3.255879f,0.4483421f,-1.126523f,-1.64177f,0.2003466f,1.073973f,0.06342366f,1.234254f,-1.69727f,-0.8325313f,-0.1082353f,3.427096f,-1.094872f,-0.5247524f},
+	{
+		{-0.01329359f,0.2611594f,0.03063564f,0.03451914f,0.126379f,0.2489283f,-0.007060913f,-0.1291587f,-0.2946248f,0.03687298f,0.1126432f,-0.01751338f,-0.09860431f,-0.09641816f,0.03070516f,0.111198f},
+		{-0.01658945f,-0.07217929f,0.06001036f,0.004259719f,0.07973963f,-0.1956283f,-0.02959109f,-0.1101717f,0.1129946f,0.01236822f,0.006758973f,0.169727f,-0.03614435f,0.04682886f,0.01907646f,0.04507436f},
+		{-0.03853709f,0.08649002f,-0.1663213f,0.05332074f,0.0199764f,0.006202358f,0.002699669f,0.02021818f,-0.2745793f,-0.04302755f,-0.1169017f,-0.1898795f,-0.0689742f,-0.06330299f,-0.04526533f,-0.03536063f},
+		{0.01489108f,0.0890825f,-0.03020521f,0.1316718f,0.05853804f,0.2024776f,-0.001356865f,-0.03924166f,-0.2676867f,0.1760543f,-0.01646781f,0.004917098f,-0.03050028f,0.030984f,-0.01690704f,0.02603811f},
+		{0.1084114f,-0.153307f,0.09172042f,-0.07470702f,0.005801796f,-0.1355765f,-0.01966402f,-0.02177722f,0.1687422f,-0.06101796f,-0.001952604f,0.2585616f,0.1074411f,0.0958227f,0.0039736f,0.009317489f},
+		{-0.05756308f,0.05326471f,-0.06790615f,-0.1199902f,-0.03874263f,-0.03383657f,-0.007115122f,0.1968425f,-0.2534905f,0.001576772f,0.1250209f,0.08979302f,-0.02839047f,-0.01061352f,-0.01325473f,0.04902115f},
+		{-0.06591759f,-0.09123041f,0.005750596f,-0.2030998f,0.08605999f,-0.2116239f,-0.001592055f,0.1149522f,-0.1423656f,-0.04048576f,0.1462697f,-0.02418733f,0.04384933f,-0.01532519f,0.01045577f,-0.01320225f},
+		{-0.02901471f,-0.1017334f,0.1683806f,-0.107038f,0.0570571f,-0.07204283f,-0.01674841f,-0.1253937f,0.1468356f,-0.02238252f,0.2479364f,0.1553151f,0.07068338f,-0.03931043f,0.04220336f,0.09521848f},
+		{0.1975571f,-0.2973145f,0.02942108f,-0.04548348f,0.0004353237f,-0.3123308f,-0.02146859f,-0.01580924f,-0.009668276f,-0.2107765f,-0.02552201f,0.07155261f,-0.1521f,-0.001567705f,-0.0182532f,-0.06494456f},
+		{0.04648681f,0.005854812f,0.05857547f,0.07283047f,-0.01282221f,0.07132743f,-0.00757697f,0.08386717f,0.3031212f,-0.02551972f,-0.07822735f,-0.006451614f,0.03178634f,0.06264919f,-0.01337236f,-0.04181536f},
+		{0.06534961f,-0.1577293f,0.08742541f,0.0340258f,0.04212957f,-0.1540815f,-0.01510658f,-0.06430832f,0.1989784f,-0.04186183f,0.06088324f,0.1349366f,0.1270972f,0.07166594f,0.01454728f,-0.02439826f},
+		{0.07089585f,-0.06715259f,0.04685714f,-0.01791245f,0.0263816f,-0.3415928f,-0.01407507f,0.06983274f,0.231934f,0.0527359f,0.0379669f,0.02156265f,-0.05226397f,0.05693972f,-0.006795016f,-0.02066617f},
+		{0.07454312f,0.000751761f,0.07423659f,0.01858882f,-0.057504f,0.09675974f,-0.01230897f,-0.131356f,0.1295537f,-0.0878966f,0.08338275f,0.1648486f,0.0352626f,0.08407316f,0.01333072f,0.006857771f},
+		{-0.08967417f,-0.09032758f,-0.1652343f,0.07661369f,-0.1084467f,-0.04449479f,-0.003689162f,-0.02203874f,-0.3241587f,0.187374f,-0.1085534f,-0.1611787f,-0.04313056f,0.07557295f,-0.0453247f,-0.03613093f},
+		{0.03694859f,0.04369847f,0.1326492f,0.07775591f,-0.04424823f,0.007805628f,-0.004350479f,0.02787745f,0.2192404f,0.06171605f,0.1220029f,0.171731f,0.09108345f,0.01483446f,0.03137551f,0.04811887f},
+		{0.05121955f,-0.2544335f,0.03482582f,-0.03586584f,0.004312252f,-0.2179326f,-0.00476502f,0.02952147f,0.06029687f,-0.1670419f,-0.04588273f,0.09520741f,0.05352784f,0.02406754f,-0.01356866f,-0.04350427f},
+		{-0.05321444f,-0.01415658f,0.03456693f,-0.1470478f,0.003787007f,-0.2674099f,-0.006006549f,0.1068568f,-0.09341985f,-0.03569807f,0.07672369f,0.07404286f,0.0242887f,0.02540415f,0.004283987f,0.06415697f},
+		{-0.05246781f,-0.02740522f,0.1224111f,-0.09622893f,0.1369439f,-0.1021851f,-0.01317217f,-0.09522551f,0.01827251f,-0.04470989f,0.2362056f,0.1814209f,0.04252858f,-0.05201941f,0.04571214f,0.113229f},
+		{0.07397764f,0.1859876f,0.05721419f,0.165858f,0.0793846f,0.1661178f,-0.01435669f,0.01754969f,0.1749071f,0.03358197f,-0.08135521f,-0.01737628f,-0.07537009f,0.1743112f,-0.01200937f,-0.006715029f},
+		{-0.03595822f,0.1138046f,-0.1092922f,0.06473198f,-0.08157876f,0.1076551f,0.00428948f,0.09419358f,-0.1071583f,0.1715005f,-0.08579464f,-0.07896189f,0.00578684f,0.03049882f,-0.02207458f,-0.01594144f},
+		{0.01606042f,0.2093172f,-0.01967564f,0.1097535f,-0.02491852f,0.3151177f,0.009537518f,0.0318614f,-0.02016392f,0.1576299f,-0.005530041f,-0.04652723f,-0.04384945f,0.01847835f,-0.01508016f,0.05111786f},
+		{0.06636073f,-0.131834f,0.1075529f,0.09150672f,-0.01240577f,0.1738953f,-0.01945008f,-0.2142647f,0.1442801f,-0.07038032f,0.07413061f,0.2711789f,0.04569598f,0.03483925f,0.01758604f,-0.0184911f},
+		{-0.03427638f,0.189295f,-0.1174084f,0.118381f,-0.01856628f,0.2460663f,0.00801135f,0.01662581f,-0.131719f,0.2321209f,-0.04960515f,-0.104747f,-0.05705468f,0.06020536f,-0.02842635f,0.01423515f},
+		{-0.005817681f,0.03107307f,-0.06962623f,0.009545154f,-0.03202801f,-0.07146669f,0.01075505f,0.1245238f,-0.1944599f,0.2427322f,0.03755703f,0.002552035f,-0.04727881f,0.02636429f,-0.01611054f,-0.0294682f},
+		{-0.02381825f,0.2439091f,0.003321127f,-0.03440551f,0.005151036f,0.07651161f,0.02371853f,-0.1090518f,0.1209564f,0.1572244f,0.1388689f,-0.05714918f,-0.08023073f,-0.09628148f,0.02992309f,0.1580291f},
+		{-0.01869384f,0.1030928f,-0.180036f,0.09299029f,-0.05206688f,0.2778865f,-0.00580645f,-0.04624211f,-0.2727454f,0.1229152f,-0.03096263f,-0.03169812f,-0.05885406f,-0.04488401f,-0.0162618f,0.009502708f},
+		{0.05991169f,0.1942796f,-0.05546539f,0.1070038f,-0.06234672f,0.1111261f,0.0009911243f,-0.08035209f,-0.1658324f,0.1263167f,-0.03761273f,0.08620685f,0.0045339f,0.07093775f,-0.01205068f,-0.03022567f},
+		{0.02594249f,0.09284005f,0.01226975f,0.1618305f,-0.04691844f,0.1258064f,0.004918127f,-0.009089607f,0.1788996f,0.2255356f,-0.09094778f,-0.07677816f,-0.1001317f,0.005069997f,-0.02575216f,-0.03030335f},
+		{0.07296278f,0.1931104f,0.04667323f,-0.1367186f,0.032111f,-0.1404877f,0.006718503f,0.1908334f,0.1632525f,0.05346268f,0.1385038f,-0.02479583f,-0.02428644f,-0.03532245f,0.01420675f,0.02522969f},
+		{-0.08256883f,0.01157963f,-0.1924546f,0.007629666f,-0.06593557f,0.02322028f,-0.02749648f,-0.003245867f,-0.3279778f,0.05512299f,-0.01167555f,-0.1622835f,-0.04696067f,-0.01440852f,-0.03094963f,-0.01536393f},
+		{0.01328499f,-0.01909287f,0.1050416f,-0.05376868f,0.1610964f,0.03340995f,-0.004014209f,-0.07950955f,0.1568879f,-0.07823386f,0.1224702f,0.1705771f,0.1059228f,0.0006167274f,0.03115446f,-0.01607954f},
+		{-0.05559723f,0.1386204f,-0.04556859f,0.1549935f,-0.05362906f,0.2283495f,0.01950156f,0.1454544f,-0.003232588f,0.2018797f,-0.02272118f,-0.04015982f,-0.005515031f,0.002672664f,-0.01983006f,-0.009548437f}
+	},
+	{-0.07191349f,0.06610922f,0.009012014f,-0.01968523f,-0.08322172f,-0.03899132f,0.07082949f,0.09943858f,-0.07110202f,0.170322f,0.1900662f,0.1269695f,0.1871218f,-0.07515148f,0.07396013f,-0.04846f},
+	{
+		{-0.2896565f,-0.01801004f},
+		{0.5568843f,0.2559047f},
+		{-0.2004015f,-0.3812708f},
+		{-0.07176985f,0.4297445f},
+		{0.1108394f,-0.2926906f},
+		{0.4241474f,0.7981285f},
+		{0.03815012f,0.001120079f},
+		{0.2108073f,0.3810871f},
+		{-0.708025f,-0.5541583f},
+		{0.4579742f,0.3100567f},
+		{0.1274565f,-0.3761894f},
+		{-0.2663055f,-0.3728974f},
+		{-0.1748585f,-0.2787974f},
+		{-0.1641487f,0.1816467f},
+		{0.004676032f,-0.08738291f},
+		{0.1865284f,-0.1348519f}
+	},
+	{0.02859386f,-0.1021704f}
+};
+
+const Opening book[1301]=
+{
+	{0xb28b0b4be80f64ULL,52},{0xb4368b03ed6a35ULL,39},{0xe5e38528d2be5eULL,42},{0x10d8e78f4dd3985ULL,49},{0x11533c7dcde3259ULL,88},{0x133833106624d58ULL,90},
+	{0x1702c1847f23f24ULL,90},{0x179c08525fa9859ULL,40},{0x17e2aa1e8ebed14ULL,113},{0x1c7db69b0e7c3acULL,56},{0x20b05a88ed55d63ULL,89},{0x216ef0e09c9f5c1ULL,89},
+	{0x28a9f5fc6b249d7ULL,64},{0x2a1a654d13d0d1cULL,51},{0x2a880ab0eea6315ULL,79},{0x2db5c2bbb599875ULL,55},{0x2f20d8606da7e4bULL,40},{0x446bd8794301729ULL,79},
+	{0x44d36d75c56f89bULL,40},{0x454b7e5cb3f6bf8ULL,88},{0x45a7a2d01a646dfULL,88},{0x51062b3b80e29baULL,102},{0x53aca20e01d07e9ULL,53},{0x55599857a25fbd8ULL,124},
+	{0x56dbb678f9a54b4ULL,64},{0x58e70390daf3865ULL,92},{0x5a15894dc9aa070ULL,88},{0x5bf853b57b7ed27ULL,90},{0x5e35d4d3727dbcbULL,94},{0x5f8f37a4b1b613fULL,27},
+	{0x5fdfc9765634b6cULL,88},{0x61a29e51e250defULL,67},{0x67a54f2620c4ceaULL,55},{0x685cc6bfb05f0d6ULL,86},{0x68dacf0d8b8fffdULL,55},{0x6c9efd9c6317233ULL,89},
+	{0x6d70b62f820670eULL,55},{0x6fc2f61295b43f4ULL,40},{0x701058a52e9f412ULL,115},{0x726af5bb3a98c61ULL,55},{0x7a54d7562c8a022ULL,76},{0x7c0af8f5d189fccULL,55},
+	{0x7ea2f98dd7d29e2ULL,88},{0x82046e069e134d7ULL,52},{0x82ec882c24290f5ULL,51},{0x82f225c82be6dceULL,42},{0x85c38633878f145ULL,56},{0x88307f42f52ebaaULL,88},
+	{0x88392ce3afa8d0dULL,104},{0x8c02eadb53ec22cULL,91},{0x9092ba2960f0f6bULL,27},{0x93bc8f1995f80dfULL,88},{0x98c177e7547ed1dULL,91},{0x9954affce81ac82ULL,44},
+	{0x9f55a83e7ace891ULL,89},{0x9fc7bc9f2fdefdaULL,53},{0xa1323471ada8f5bULL,43},{0xa4a7a62355543f4ULL,89},{0xaca3235a26f8006ULL,51},{0xb1164da160dbc48ULL,103},
+	{0xba902d42bf77db9ULL,101},{0xbd73d5c4421ce34ULL,38},{0xbdc136e1c638b39ULL,39},{0xbe3ec0680baeadfULL,55},{0xbe6648b6127bd11ULL,80},{0xbf433b03a45c3caULL,103},
+	{0xc0ff563183403bdULL,74},{0xc2416144026f1feULL,28},{0xc4700b91ebeef68ULL,41},{0xc70b39e65cfb05dULL,103},{0xdbe41626c0117f6ULL,62},{0xe6d8944243950bdULL,51},
+	{0xe85503eb2ed4c71ULL,53},{0xeb62c1c8eee5439ULL,55},{0xed6065c87754fdcULL,51},{0xee0e4069552b55bULL,64},{0xf25c75a4141189aULL,51},{0xf542a30e70c07d2ULL,87},
+	{0xf754f521b2d134bULL,52},{0xf9094ce40e2c1f7ULL,88},{0xf94d5f88c241dafULL,88},{0xf975307f67c2ffcULL,63},{0xfbb3cc526eaba18ULL,76},{0xfc358895bbfcabcULL,43},
+	{0xfea62a58ec845c9ULL,103},{0x1003f31fb2b5a075ULL,79},{0x100eff7c760a8ddaULL,54},{0x104b3cdf6dc16cb3ULL,99},{0x10a9940c16e5fdfaULL,52},{0x10e5a63180dc22b9ULL,40},
+	{0x11313268d72f9207ULL,91},{0x1149b1bb5aa567a6ULL,99},{0x116e6f49026687a7ULL,69},{0x1172768239edea3eULL,92},{0x117dfa0db0d308d4ULL,40},{0x11a21d196d6f36d0ULL,52},
+	{0x11f6a25a858b6b0aULL,28},{0x121d93f670ceb321ULL,41},{0x12aec0afeac437d6ULL,40},{0x12ff4a9c28660ce7ULL,55},{0x1330c7d57e70d8f7ULL,74},{0x13368c8da60745d1ULL,26},
+	{0x13a2fa7980220954ULL,51},{0x13d5d3cc1c5e7a35ULL,41},{0x141c71a154f1d940ULL,52},{0x147f4ad1d14a0d8cULL,79},{0x1483ddf6082a7daeULL,44},{0x1495798a7371772aULL,55},
+	{0x149c5c97fe74a112ULL,100},{0x14cae811ae413de1ULL,68},{0x15055d2d166d0c90ULL,41},{0x1513de6b8d1f4767ULL,88},{0x155da11a7e445fc8ULL,63},{0x15617c6cd1dd24d7ULL,41},
+	{0x1580166a8abadb09ULL,56},{0x15a16f5ed44acc12ULL,18},{0x1608ca4ee1ae3e20ULL,89},{0x160bc9cf2c6235e5ULL,103},{0x161979f508425460ULL,53},{0x16455bdfc59aa0eeULL,39},
+	{0x16534100bdb6fc58ULL,115},{0x1689e946b142c171ULL,49},{0x16d57fdedc0638e4ULL,55},{0x16eac965516645f3ULL,88},{0x16fd27b0f352e8c5ULL,40},{0x171fad6881e61ed8ULL,52},
+	{0x173fb30a6175f1b3ULL,55},{0x17a390b4948ccccbULL,80},{0x17dca53c64c4512aULL,103},{0x187101966146150cULL,88},{0x18b7cf9d1a31715cULL,88},{0x18e12a7f4b856488ULL,51},
+	{0x18eb6b9ea3c89a40ULL,88},{0x1902ee6722101bdbULL,68},{0x1905feedd87b8c7fULL,41},{0x1947520fb9b62890ULL,64},{0x1950446730bde80fULL,42},{0x198f77951e12f228ULL,80},
+	{0x19ac48ccfcce3e3bULL,88},{0x19b431ce2a62f662ULL,40},{0x19cbe8adf9b109b3ULL,67},{0x19ff76d5b1a1086dULL,55},{0x1a30385275025d4dULL,43},{0x1aa55e2b1cfe8b44ULL,80},
+	{0x1aa9d8c9fc463c02ULL,103},{0x1ae75f53215b1faaULL,81},{0x1b6f1540ad8e4801ULL,40},{0x1b905048c5fb09a3ULL,64},{0x1b9ad1755834d0ccULL,40},{0x1bcbe0e32497e29aULL,104},
+	{0x1be301765486b553ULL,57},{0x1c2a37283973601aULL,62},{0x1c4357e7cd99b273ULL,17},{0x1c6c32c697be4aa7ULL,54},{0x1c84c930a4a0c163ULL,105},{0x1d0b786005f6ef43ULL,116},
+	{0x1dc84985542d7f74ULL,100},{0x1e33987028ac893cULL,52},{0x1e71e1a583a0cb22ULL,112},{0x1ed67460a76c4a31ULL,75},{0x1eec4d594bc5b691ULL,115},{0x1f0e8e7a11508be9ULL,88},
+	{0x1f32996dbb60ce92ULL,41},{0x1f6d60fe876eb33dULL,92},{0x1f895d9e475c16ceULL,89},{0x1f8d18f0c63e18d7ULL,41},{0x1f950a10b187c845ULL,43},{0x1ff05fcf5e5b1b63ULL,43},
+	{0x2008ae262d9217f4ULL,53},{0x201df3bcc60acb4aULL,90},{0x203a0ee34d3a226dULL,82},{0x2044da53171c7192ULL,87},{0x207bc4614e8d1d17ULL,88},{0x20c152028ff5520aULL,29},
+	{0x20ca8b8071f7ded8ULL,92},{0x21271cbe0d512d01ULL,56},{0x214a9af27eaaddd9ULL,90},{0x2187c6a6a9c9adc9ULL,76},{0x21a2dacada3af79dULL,80},{0x21f7c2a7c8fe63b9ULL,92},
+	{0x222e1ce9dbe9cbd2ULL,75},{0x223682212bb94854ULL,52},{0x224cc35a6a892fb2ULL,87},{0x2263676c6e234849ULL,79},{0x22753e42a47d0775ULL,91},{0x22d6ea6cf766beafULL,91},
+	{0x22f2e0c14ac2157cULL,44},{0x23042aefc817787eULL,93},{0x231af6c4bd9d6596ULL,52},{0x2331b434875838faULL,54},{0x237abbf2ebc06765ULL,52},{0x2401245d64e957fdULL,113},
+	{0x24090bb7b21a9737ULL,55},{0x24149a4f0888d82eULL,67},{0x24693c4d4ba8d0edULL,63},{0x2494d4cac005af07ULL,41},{0x24d06ec71ec80e82ULL,88},{0x253dbd450a6149e0ULL,39},
+	{0x2572285ef3c7ee6bULL,89},{0x25826667747bd8ebULL,102},{0x25abead894c7da98ULL,53},{0x2608a24db382c7feULL,63},{0x261e719bf2c378eeULL,55},{0x26301441228c8931ULL,88},
+	{0x267333e47bcbe230ULL,80},{0x268d47fec019db2bULL,64},{0x269036ff1cb0a4a2ULL,80},{0x26c454009c581eaaULL,90},{0x26eed8a2e8141ae2ULL,74},{0x279708031512689fULL,64},
+	{0x28004e2375c2e6b2ULL,92},{0x28455626a0e30087ULL,92},{0x284df280f1bf9668ULL,43},{0x28af060c98788f29ULL,39},{0x28be446a4cb21f96ULL,55},{0x2949c57f296825c6ULL,104},
+	{0x294ca1f90984fa6cULL,63},{0x294ca8fc4d67e02fULL,67},{0x29590785eaa9b401ULL,79},{0x29e4119a5616258eULL,88},{0x2b17bb25c5437c33ULL,99},{0x2b535a3e8591e2dcULL,86},
+	{0x2b5828cffc2004adULL,100},{0x2b5e10f9e666a222ULL,51},{0x2b7014b89260451cULL,102},{0x2b7d2ec6d02fd681ULL,89},{0x2b9d375d2a0a131bULL,52},{0x2b9d664fb235f402ULL,53},
+	{0x2be7a065d9c4c5e8ULL,90},{0x2bfa6479dfa69599ULL,114},{0x2cab551d06b7197cULL,116},{0x2cb948b4c08637ebULL,28},{0x2cd336a6b9147326ULL,38},{0x2cd3f9b8af759a7cULL,64},
+	{0x2ce9462afb11fb62ULL,41},{0x2d017b2e87008575ULL,103},{0x2d025cb9ef10e7fdULL,53},{0x2d24e44da7e1375cULL,114},{0x2d2f37cfc703d9f3ULL,92},{0x2d4ef9b0bba02da7ULL,101},
+	{0x2d65b37ce5560011ULL,112},{0x2d6f5f94f64958faULL,99},{0x2d7beeda19fd6509ULL,89},{0x2d80f6c3b1ef7b98ULL,103},{0x2d926e8284871b42ULL,53},{0x2dc640e8ea242401ULL,63},
+	{0x2dc8608fac7d3f92ULL,56},{0x2de1aeac7c0e7db9ULL,88},{0x2df77c9ca00d9a70ULL,43},{0x2e23e3d94cee33f8ULL,89},{0x2ea42a5858ae5cf6ULL,64},{0x2ec846db77628983ULL,99},
+	{0x2ed99ece701912adULL,53},{0x2f118dd44cab5f3dULL,79},{0x2f166aef139a8e0bULL,51},{0x2f50bd9da1a2b221ULL,51},{0x2f862cd3352258aaULL,41},{0x2f9885ff6b2bf157ULL,39},
+	{0x2fcebd2b6031c7a9ULL,89},{0x2ff7a38802a85dd2ULL,104},{0x306b61eb73745665ULL,44},{0x30734a33ae6a02ecULL,76},{0x30b01481f2f2ca95ULL,41},{0x30b7a123741de244ULL,88},
+	{0x30ee107398e06ca2ULL,41},{0x311cae80f749b139ULL,51},{0x3192120a9f7ecec9ULL,53},{0x319acc75d14b6186ULL,103},{0x31bde6981f5cf14aULL,88},{0x3207d2359dcb0775ULL,80},
+	{0x3210b85f9d951a8fULL,91},{0x327f54e66826b163ULL,79},{0x329eae63fd7ff5dfULL,74},{0x32f44c18ec82b1f1ULL,38},{0x331712f4a3403f60ULL,79},{0x33173e7a61e4a377ULL,88},
+	{0x332bfc84e36746beULL,92},{0x336745673b3999a6ULL,67},{0x338efb8137086dd7ULL,39},{0x33af8a84bc3eb57bULL,54},{0x3442db7eb862cc21ULL,75},{0x34516d227b3f96b7ULL,88},
+	{0x34621b66ad7d04faULL,55},{0x348ac9a7949f472cULL,80},{0x34bfa55688ee87ffULL,91},{0x34ec5ef77924a435ULL,53},{0x35237445b3ad3a4fULL,52},{0x353ca2118f423238ULL,80},
+	{0x354296d67eb1a8d5ULL,103},{0x356c0c5fc677e89aULL,28},{0x3580f8137028a24eULL,100},{0x358f0d444fc855eaULL,91},{0x35c6cf40b8915fd4ULL,27},{0x363f8205e1623ca0ULL,74},
+	{0x366562f5018e3f3fULL,42},{0x367d8ca9df3a01ffULL,53},{0x369cc8f0eb772e46ULL,64},{0x369d2245cb856ee3ULL,30},{0x36ab1519258ae55eULL,90},{0x36b6aade3422160bULL,64},
+	{0x36f1376c1f6f14c4ULL,38},{0x374bf311a611f0c0ULL,64},{0x37c502292c56d583ULL,88},{0x37d1b95574f597dfULL,103},{0x37ef823eac3363adULL,55},{0x380d00a3c070db81ULL,88},
+	{0x385c12d021f97131ULL,101},{0x38c945d428be6f81ULL,55},{0x38d561b586856dcdULL,51},{0x390eeeb8dc2efd6eULL,55},{0x395c55eb22cfe112ULL,55},{0x39b687715cf7d471ULL,27},
+	{0x39bcbdb172d2cad0ULL,68},{0x39c6f9ced863dfaeULL,88},{0x39d2220b0542e381ULL,88},{0x3a18cfb2c484b424ULL,39},{0x3a1ea39d79cd1c5bULL,105},{0x3a5720d57e4e93f6ULL,29},
+	{0x3ad1fec2d0552419ULL,102},{0x3adaa7d7cc0d16acULL,105},{0x3ae1661b07a9a751ULL,90},{0x3b2205d1bb291f06ULL,67},{0x3b2fe02c1f95b06cULL,90},{0x3b37b5127a836f06ULL,87},
+	{0x3b3e496be7264029ULL,55},{0x3b65a4edbd60331cULL,41},{0x3b783c3790434d98ULL,55},{0x3ba09b60b10deca2ULL,80},{0x3bb9cafe1bb7ec48ULL,40},{0x3bc76e43a13e8598ULL,28},
+	{0x3bccc1b7719116beULL,92},{0x3c1adba6e628e002ULL,93},{0x3c311317905fa62aULL,29},{0x3c52c11b62b5d109ULL,40},{0x3c5c0dfbb8010cf5ULL,90},{0x3c6c3647456a7f64ULL,89},
+	{0x3c89c16dd89017bbULL,90},{0x3ccf1f4daf376b47ULL,103},{0x3ce4a3e5443b4df2ULL,29},{0x3d2b9dab293178d5ULL,53},{0x3d7c52032ac5517cULL,50},{0x3de1179bc3e2fb66ULL,75},
+	{0x3e4325670aadc931ULL,101},{0x3e8bdce1b2769863ULL,88},{0x3f67de13db565f17ULL,39},{0x3fa0cf254053f3cbULL,81},{0x3fc54f147fe3b9a8ULL,51},{0x3fc5af9ab4e07acfULL,79},
+	{0x3fe56bf93227a1aeULL,50},{0x3fedaec92ffc9feeULL,67},{0x407ff7d792e79621ULL,102},{0x40d261036a480de0ULL,113},{0x4163e2befe7d223fULL,42},{0x418093a24dd372e0ULL,55},
+	{0x41823f3f76ffdaeaULL,104},{0x41e410ed565dd072ULL,52},{0x42082447581757c1ULL,116},{0x423e64ea8ab23513ULL,67},{0x4286169a13b80aadULL,44},{0x42d49556bca64040ULL,31},
+	{0x430eccf84d94e706ULL,64},{0x435dd2be7e086422ULL,90},{0x43603a71cd964768ULL,38},{0x43895ed625fd5d7fULL,76},{0x4393674567540d7eULL,79},{0x43bbeef8cdf7ba30ULL,92},
+	{0x43e0048cbe45f64eULL,91},{0x43e5a6dd6a6422eaULL,64},{0x43f189f025e1a6a4ULL,88},{0x444f1d7d78337ab1ULL,63},{0x44beaff7cf698e45ULL,101},{0x44dd94874ad25a89ULL,88},
+	{0x44f54c3a96675fa7ULL,94},{0x4505880fe637c224ULL,53},{0x45156c811001b9a9ULL,40},{0x451b30e744c16e79ULL,55},{0x45a1d1f158ef7a76ULL,79},{0x45c4daa4e0e49412ULL,99},
+	{0x45d80056d73fb382ULL,29},{0x45f3bb51210fb837ULL,28},{0x45f6679ad3954cf6ULL,76},{0x4655c78583bdb08dULL,88},{0x46874079cd0d0d0fULL,88},{0x46a260d158b52551ULL,27},
+	{0x46cda657e7d1bbd0ULL,88},{0x46fbada07b742c65ULL,31},{0x4700b7988d7ce619ULL,79},{0x472ccf147fb993fcULL,67},{0x485bf6559ab44c98ULL,30},{0x485ff75260eb96c7ULL,93},
+	{0x48763eedee287cf6ULL,50},{0x48fb2ac0c123954aULL,40},{0x4934aef3ce5be09bULL,40},{0x4984b876da677407ULL,88},{0x49a95195e334e171ULL,81},{0x4a64e67a1dcc66b2ULL,88},
+	{0x4a9ea9593cef82f6ULL,54},{0x4aac3e96b1c3f235ULL,55},{0x4ad563ce8b2b9044ULL,44},{0x4ba30aabaca2e1dcULL,90},{0x4c1f89eb247748b3ULL,114},{0x4c4b611424c1f70bULL,103},
+	{0x4c78fe5b733f1b1aULL,91},{0x4c9e9ace0ff95de4ULL,63},{0x4cf83845b56080a6ULL,92},{0x4d08d2292fc7f782ULL,54},{0x4d0b966e45726a37ULL,63},{0x4d500fb5c2d3c7a8ULL,91},
+	{0x4d586e3e78765826ULL,62},{0x4d62586ec277ea9bULL,89},{0x4d66eb7ac5e5b83cULL,50},{0x4d73b0753b6ce191ULL,92},{0x4ddc0462ab282c1dULL,55},{0x4ede1b4251144cbaULL,100},
+	{0x4fbe02ff5db0a84fULL,90},{0x5034f4e4e6f00f8fULL,88},{0x5081e977b5b78240ULL,42},{0x50cebbc7c7d3ebcbULL,80},{0x50ef26d8dc748c72ULL,87},{0x51af183537b91817ULL,91},
+	{0x51d093703e53c842ULL,114},{0x51ed4f93bcbb843bULL,89},{0x5228e5292a43ae50ULL,92},{0x527086526b415064ULL,89},{0x52ac31f196252f64ULL,16},{0x52b71cfcdbf6c792ULL,53},
+	{0x53021888ca253d8aULL,52},{0x5305b62b9c31e9b9ULL,28},{0x5352416641b7abcbULL,54},{0x5371d15186c963efULL,52},{0x538235be60a045d8ULL,53},{0x5382d530aba386bfULL,80},
+	{0x5457fe457ee87cc4ULL,55},{0x54eebdcee533d4f8ULL,54},{0x5553a3316588c1aaULL,55},{0x5565e8306aa6cd61ULL,91},{0x55a629c73dedb588ULL,103},{0x55c9fd3455e6faf4ULL,62},
+	{0x55cb33bd3a99b714ULL,51},{0x563c5906593eaa48ULL,88},{0x567c5a795591e4fbULL,51},{0x568c6d386462d401ULL,27},{0x573ebcabca6d4f0dULL,102},{0x5793a839e8c3abcdULL,29},
+	{0x57ac9a120370abb3ULL,91},{0x57e8bd13f0c82520ULL,43},{0x580181c789f95911ULL,93},{0x580da7ee826abf55ULL,56},{0x58c89d0abe76f232ULL,76},{0x58d7c5d2a658a77cULL,64},
+	{0x59282d4082048a00ULL,89},{0x5932db7ef8994b28ULL,55},{0x59598a74be98ab9dULL,102},{0x595bd44dfffe2bddULL,55},{0x5978ddde19463e90ULL,88},{0x5989e609b9e1d16cULL,114},
+	{0x59ab5177f499f27bULL,62},{0x59b648977909fdd2ULL,115},{0x5a66b15ebe280d55ULL,75},{0x5a7b0117cc51f908ULL,63},{0x5a9e81f04d21e351ULL,51},{0x5aeb46e726a8e6d0ULL,75},
+	{0x5b2d4cb18ade4e2dULL,79},{0x5b4b10b234eb8c06ULL,92},{0x5b4cb93592ab1760ULL,102},{0x5b68e7f235d4fe70ULL,104},{0x5c4b4d631e4f0d1fULL,92},{0x5c4fe43a227cc452ULL,90},
+	{0x5c57f043c66ab2cdULL,27},{0x5c7c4b44305ab978ULL,28},{0x5ca3a8db73288d4dULL,105},{0x5cff9a3859a23df4ULL,101},{0x5d11a83128deab5eULL,93},{0x5d1980d22833bf24ULL,51},
+	{0x5d4d4ee8e1cc0453ULL,88},{0x5d5242348ffb90b9ULL,64},{0x5daa854b0eddf0c9ULL,41},{0x5dc4ad6fd1e52aa2ULL,64},{0x5dca87e93056b1ebULL,101},{0x5df5a15adbda1210ULL,79},
+	{0x5e2465ddf07d5c05ULL,69},{0x5e58780f435601d8ULL,102},{0x5eb89fecbf8a0a9bULL,56},{0x5ec1e83c2ef68494ULL,89},{0x5ed79fd30acbf1c7ULL,100},{0x5f2570baf5fdc3b9ULL,76},
+	{0x5f2e29fb1ae58c45ULL,67},{0x5f2f88c585483d88ULL,68},{0x5f34e4c75c0ec022ULL,27},{0x5f9b9ab77d700b88ULL,53},{0x5fabc455cbd7215bULL,105},{0x5fc0bf3fc37eb71fULL,114},
+	{0x5ffc9b2e34c5f691ULL,91},{0x6012406ddd1949a6ULL,55},{0x603168911847dacfULL,67},{0x6037cdadcd3560aaULL,89},{0x606498e0d503d3adULL,90},{0x60aec4c6449c7e21ULL,68},
+	{0x61168935ba46b5bbULL,100},{0x611957cefad64cffULL,63},{0x6144435faaafcaddULL,54},{0x6149304deeecadafULL,43},{0x61641670197c581dULL,91},{0x61a72076387970a9ULL,88},
+	{0x61f515b0ff5cb856ULL,50},{0x627e66a4b6212010ULL,29},{0x6288044e9c2cb153ULL,52},{0x629b083d34da366dULL,79},{0x62a2b7c54865279eULL,91},{0x62a458590aa25446ULL,90},
+	{0x62e87beb3796d6a3ULL,89},{0x63225fbb5eef6368ULL,53},{0x63594057270e374dULL,67},{0x63880187791b8373ULL,44},{0x63ad180f918bb9b9ULL,90},{0x63cefd228008b462ULL,68},
+	{0x640d6e78ef5eaf04ULL,92},{0x640f6d8978f9e793ULL,79},{0x6473b2d3d2ed55c1ULL,90},{0x6484b2db89ccf90eULL,56},{0x64acbbd1a719a008ULL,27},{0x64e4ffeddf91fbfdULL,90},
+	{0x64f65b2147f5a397ULL,76},{0x65331ad53e61def6ULL,54},{0x65742b587df27abbULL,64},{0x65890476ccc649e9ULL,55},{0x65a8c63e1fe8d4ccULL,79},{0x65c989e275be3249ULL,100},
+	{0x667b588ec55ad3b4ULL,90},{0x668ad8bf19d18e71ULL,53},{0x66b32c1ed55ea50dULL,55},{0x66d62dc65eb0c1deULL,87},{0x678400704c375a0eULL,115},{0x678d87742ef9a1dbULL,67},
+	{0x67bc43af99d8f6bdULL,99},{0x67cf3a8c91d05f61ULL,76},{0x67f6c07910589089ULL,99},{0x6850f93454605b31ULL,52},{0x689df7f63fdaf2f8ULL,102},{0x698c260e365b7472ULL,90},
+	{0x69a33ee918e72a6dULL,101},{0x69a67a241bf60973ULL,116},{0x6a2b3b73ad1b874eULL,102},{0x6a47ee59c3f390deULL,92},{0x6a8d73f7a6300aa3ULL,99},{0x6abda2cb32e459deULL,51},
+	{0x6ae85a977460d702ULL,103},{0x6b12bc61c8da5a0aULL,91},{0x6b562906a6b29627ULL,55},{0x6b7a59c358538704ULL,92},{0x6bc3893d475c2eebULL,55},{0x6c0373421e5b8f83ULL,55},
+	{0x6c03dfc6df2e6c58ULL,44},{0x6c2139e60081695aULL,91},{0x6c6460d2ef64f17eULL,55},{0x6cdaef4285b485aeULL,90},{0x6d2e65723b5f1a12ULL,55},{0x6d606f81a6f2441fULL,68},
+	{0x6d98ed032b3fcee4ULL,100},{0x6da26ea552a4f1a7ULL,55},{0x6e82c041148e4af8ULL,68},{0x6f2a2aa9460b5fc7ULL,100},{0x6f635c983c240f48ULL,55},{0x6f83bce7ec4b8793ULL,88},
+	{0x6f9d2f3000c351f8ULL,43},{0x6ffbe3a6fd22a6a9ULL,43},{0x70272e4a7c2f87daULL,88},{0x70c9067a7322919aULL,116},{0x70e839b5900a280aULL,30},{0x7101805cd5405d2dULL,50},
+	{0x711adadab8614731ULL,57},{0x7139cb64c0087d6cULL,64},{0x71470c953928b468ULL,40},{0x7186b00fe3c7f92aULL,67},{0x71b0bb0a7a7c2a56ULL,44},{0x71f08181b002d46dULL,51},
+	{0x725df30286efc238ULL,55},{0x72856cc636d03eb2ULL,55},{0x72fa28a6b79ee7f6ULL,64},{0x7383cc1fcc01148eULL,90},{0x73ce2734581feabeULL,80},{0x73df96a2076e9c72ULL,38},
+	{0x73fc5f79992c9862ULL,55},{0x73fcbff7522f5b05ULL,64},{0x73fceee5ca10bc1cULL,64},{0x745a06467b2ecf5dULL,56},{0x74b220004f6f357bULL,55},{0x74f19dbd1e00187eULL,79},
+	{0x751ea974807c2f5fULL,54},{0x7529e15a36540aeaULL,41},{0x752dc9f69c041c10ULL,55},{0x753a4130e12a45c8ULL,79},{0x75c80d3f01510e58ULL,55},{0x75d201363a1624deULL,79},
+	{0x76eed7b69d9f6212ULL,79},{0x772c1255c5c9e386ULL,93},{0x77a28517c57dd55cULL,63},{0x77d2f0d5fafc7609ULL,54},{0x7872aac3c97caa8dULL,64},{0x78de8ebd705de27eULL,79},
+	{0x7934399077972c88ULL,91},{0x794cb1b901159692ULL,52},{0x79749932fe27cfa0ULL,40},{0x79b66d4d30294378ULL,79},{0x79c186d837550d25ULL,64},{0x79c929c3742e6463ULL,89},
+	{0x7a12bc7a6d423227ULL,89},{0x7a3efc5afe0f2363ULL,63},{0x7a96e13f0cdd0817ULL,51},{0x7acfa46a59dd4b47ULL,90},{0x7af4bec836c0c98eULL,19},{0x7b0d7dcbe266fdd0ULL,99},
+	{0x7b18f2454f378b1cULL,54},{0x7b1cfad19383273fULL,41},{0x7bac406d6327e6aeULL,101},{0x7c132e69b65cc2e2ULL,113},{0x7c28a30ce53278abULL,101},{0x7c2d3a15e5374706ULL,53},
+	{0x7c5285a845c08a26ULL,55},{0x7c644ca5d5ea0b6aULL,51},{0x7ca1db4769271f18ULL,114},{0x7cc62189de60e52bULL,68},{0x7cf5e998433a9874ULL,44},{0x7d35f93d10b71039ULL,62},
+	{0x7d5c9dc4ca471df0ULL,88},{0x7e415b6574d4ed34ULL,30},{0x7ea27c591e858704ULL,54},{0x7efdb93d304357a4ULL,90},{0x7f0d125a670eb453ULL,102},{0x7f9344bcf4214719ULL,52},
+	{0x7fa436e118702508ULL,54},{0x7ffe00b7bf207804ULL,53},{0x804b7c6ecb567d95ULL,88},{0x8069ed3241a45b25ULL,73},{0x808ecc1e694f4fa7ULL,75},{0x80d1166609d8f2d9ULL,64},
+	{0x80e52e0a8f71ec1eULL,50},{0x8116280a2f0eacb4ULL,51},{0x812c7fad38ce1ea2ULL,54},{0x8143274678ab2dceULL,114},{0x8161adb0daaa656bULL,101},{0x81e41fadc3bb9f0fULL,81},
+	{0x823b7f13461e55f4ULL,91},{0x824828ff76bb288fULL,56},{0x82555f9f70133666ULL,104},{0x82927e9f24729620ULL,87},{0x82a0e950a95ee6e3ULL,55},{0x8314977991f2946bULL,103},
+	{0x83182708ddea2550ULL,42},{0x83201240d8438f75ULL,44},{0x832927d50d894c8dULL,51},{0x83388247fc04df78ULL,114},{0x836a2b3eae22763eULL,103},{0x83888bc81bc19712ULL,88},
+	{0x838d87333c049d9cULL,57},{0x83d5305808dd7c5cULL,51},{0x8448f0917e4b4098ULL,51},{0x8469dcaeff2121f0ULL,53},{0x84d871f3459867e3ULL,55},{0x84ea96691e1733feULL,89},
+	{0x852884f7bf1fa26fULL,63},{0x85a227792de67535ULL,91},{0x85e2446b3e994808ULL,100},{0x85f5cb47a1e911a9ULL,44},{0x8696e784fbb8c9a1ULL,30},{0x86ae2a9c52e9257cULL,102},
+	{0x86b17a9cc3d6dcc2ULL,99},{0x86bab348af0ad551ULL,54},{0x86c3e3f1314695a8ULL,91},{0x8708f463b5f4a0e3ULL,54},{0x870ba55e2f5c2cfdULL,104},{0x871d84555ac5e85fULL,103},
+	{0x87583669c7bc6addULL,91},{0x878fd3e513488981ULL,40},{0x8798b5c3c286d10dULL,54},{0x87bb0df8da0bad85ULL,52},{0x87c7be852a2628c6ULL,91},{0x87cf1b5dc3776fb6ULL,99},
+	{0x881a98722dfc411aULL,80},{0x883b882221dcc12bULL,40},{0x88756af3de2a759aULL,92},{0x8880b60fad2223eeULL,39},{0x891c671c96619e5eULL,52},{0x891e279ede84baffULL,75},
+	{0x8967f458b0bda6efULL,92},{0x8997440bfbf82988ULL,30},{0x89aa8826f5f3fdeeULL,102},{0x8a26434b3bfe29f7ULL,81},{0x8a8488b390a8f18dULL,67},{0x8afcaf99d2195fa6ULL,102},
+	{0x8b2eb037b5080184ULL,75},{0x8ba2d851171fb8f2ULL,38},{0x8ba68e38fd24f5d1ULL,41},{0x8ba6c6cab737a244ULL,79},{0x8bcfc9f9b050c2b1ULL,76},{0x8be91a6d57e616ecULL,88},
+	{0x8bf26311ea9b7bc8ULL,53},{0x8c08b7cc59ef6e2fULL,52},{0x8c572396d0a16fa6ULL,31},{0x8c7575d847d2085eULL,102},{0x8c7b091f3bece2cbULL,113},{0x8c8b489562dfecccULL,53},
+	{0x8ca9f608e000e182ULL,115},{0x8ccb8823bcea3386ULL,26},{0x8cebf24975640b37ULL,53},{0x8cf31e2bd094cab5ULL,89},{0x8cf52f7eca5e7d99ULL,91},{0x8d1998bbce80a77aULL,91},
+	{0x8d2e7902352db45fULL,113},{0x8d3287a517e04e84ULL,69},{0x8d639a50bef6733bULL,64},{0x8d68869a7b6b1ffdULL,55},{0x8d7e2b21e633fe79ULL,40},{0x8d90e80753d09d20ULL,40},
+	{0x8dd8048232621048ULL,79},{0x8dff29f84605c355ULL,26},{0x8e2d39cb29877476ULL,52},{0x8e67a2f122c373afULL,80},{0x8e6ecabb9fc51ba1ULL,42},{0x8ecca723d0d77b30ULL,79},
+	{0x8ecfd7c389826a44ULL,105},{0x8ed7678fbb160a76ULL,69},{0x8fb37a15831a032eULL,52},{0x8fbf6fbadfa06620ULL,99},{0x8fd0f6809a9dcfb6ULL,91},{0x8fd26c97c6f9d927ULL,76},
+	{0x906335d91a208e26ULL,90},{0x908829bfe8689574ULL,105},{0x909f2714e4edf071ULL,117},{0x90c7e3b8a238c45fULL,80},{0x91223c8335a1a006ULL,79},{0x9221e04ae0b6679eULL,55},
+	{0x923b47b575a4e8f6ULL,52},{0x929293b04ebd7bacULL,54},{0x92ebea63dd497f4dULL,55},{0x93751d544e38b479ULL,53},{0x93b47a23049b3786ULL,88},{0x93f2b23758baf626ULL,91},
+	{0x94478e9d67e77405ULL,115},{0x948503cc3c793c6dULL,76},{0x94a445450e520f58ULL,91},{0x94b01065cd8bdce1ULL,54},{0x94e3659c25f8dc38ULL,102},{0x94e5c7a327e16675ULL,53},
+	{0x94f6a5e31812cad4ULL,92},{0x950cc44686f79688ULL,52},{0x9515320705bfeb59ULL,88},{0x951f3ddf38afd324ULL,64},{0x9574e16934e27b24ULL,76},{0x957aa36436c87db0ULL,41},
+	{0x959ee3f1d37444d7ULL,89},{0x95a0ea31b1df6c3aULL,50},{0x95bbab545172bd83ULL,62},{0x95d91cec04afb0b9ULL,74},{0x95f4b256ce9f4ff3ULL,76},{0x96155e7e3d505cc8ULL,54},
+	{0x969cb61414f6130cULL,67},{0x970cce3985fe8183ULL,89},{0x9760ec6c950da707ULL,54},{0x97635610adb1cfd8ULL,75},{0x978b6274406b6b58ULL,64},{0x97a5dabee8c16f9dULL,63},
+	{0x98382322fe6d1b59ULL,88},{0x98632c28ba42288fULL,52},{0x986caadfa42211b3ULL,62},{0x9875f558b1994bd9ULL,40},{0x98870adf62cc169fULL,101},{0x989da64f2e7916e0ULL,42},
+	{0x98c16feb8aecd3e6ULL,102},{0x98f0fbce52628fdeULL,55},{0x9928190ed47dfc54ULL,26},{0x994c5e9fc4d40178ULL,67},{0x999e103810f698a2ULL,90},{0x99b45f1e9420fb9eULL,42},
+	{0x9a644714a03536c4ULL,100},{0x9a657650d9137e17ULL,90},{0x9a828d33d58ee9d1ULL,55},{0x9a8cf5b0602fba49ULL,51},{0x9ae121d31149f0ecULL,99},{0x9b01d70dfd5d693fULL,67},
+	{0x9b066847b19a8b48ULL,80},{0x9b864ed662e1b41dULL,62},{0x9bb1d3f029dc3d89ULL,56},{0x9bbc75b7f51121cdULL,75},{0x9c38b87b5ec1281fULL,64},{0x9c50709fe05485e2ULL,113},
+	{0x9c698e35d5d93ec0ULL,44},{0x9c78023c0b61600cULL,115},{0x9c7eac52237710a5ULL,117},{0x9cb71dbea8cdb3b3ULL,53},{0x9cfbbbe53d0e5654ULL,67},{0x9d13a30a9be705e3ULL,79},
+	{0x9d2e3a86bff80a6cULL,29},{0x9d6546e01968e2cfULL,88},{0x9dab0e02ed0c0a92ULL,63},{0x9df6f93609162533ULL,81},{0x9e2cda96ad36bb49ULL,29},{0x9e58b5b62c0add36ULL,63},
+	{0x9e771be38c1f788eULL,76},{0x9e969b41492c70d7ULL,62},{0x9e9d6837e84c545cULL,41},{0x9efaeee4ed840773ULL,81},{0x9f4819d6e486c571ULL,88},{0x9fa0cb17dd6486a7ULL,67},
+	{0x9fa6cf09d9c68e6fULL,80},{0x9fded7da32a5eecdULL,67},{0x9ff72ad5aca186caULL,105},{0x9ffb202a66ce2ebaULL,16},{0xa02b5da4c1891b20ULL,80},{0xa06b02d9349e1e85ULL,76},
+	{0xa0a7b5924a7f4d6bULL,116},{0xa0c9eeb6c9412b54ULL,87},{0xa141f9b9e3fc0cb7ULL,103},{0xa15f164340d17fbcULL,55},{0xa16842cdd682710eULL,76},{0xa16bbeb8e6ff78d1ULL,55},
+	{0xa20ecdfb119d9bffULL,55},{0xa24b31fab03a7d83ULL,42},{0xa25cca8a95c6b824ULL,54},{0xa268627133e8bf49ULL,54},{0xa28d1550c47013eaULL,103},{0xa2e2c7b338ad34b9ULL,87},
+	{0xa3363698d7e96f48ULL,63},{0xa33d25661374bccdULL,89},{0xa376a171a2518431ULL,102},{0xa3905a3a3623909dULL,39},{0xa402a0da07f3553eULL,29},{0xa4291bddf1c35e8bULL,27},
+	{0xa45a20db7ad5956bULL,86},{0xa4771cc971347709ULL,100},{0xa4ce870419e4646aULL,67},{0xa4e06d4529f446dbULL,76},{0xa5265a0c041a45ceULL,52},{0xa53a1fb6f4941738ULL,40},
+	{0xa5ea6b6ed583f92bULL,103},{0xa5ee253d18e86e9fULL,41},{0xa5f3627e55e21352ULL,80},{0xa60383f254d9f7e1ULL,92},{0xa64801c3879ca899ULL,116},{0xa663ec4736494024ULL,28},
+	{0xa66a655492fff593ULL,88},{0xa6d0a0d560663ba1ULL,88},{0xa6e2d898a155497dULL,80},{0xa6eca45fdd6ba3e8ULL,102},{0xa6fe1b40c768e457ULL,91},{0xa70dd2aaf57471a3ULL,81},
+	{0xa7ae2e78f3805532ULL,117},{0xa7b9d442d3aaf57cULL,100},{0xa7e125f07244510cULL,38},{0xa7ef343750072d02ULL,52},{0xa85ad8e940b2b7b8ULL,88},{0xa8a3f313ee94bc1eULL,91},
+	{0xa8cdd39fd899df8cULL,104},{0xa91301bb60a05d6cULL,80},{0xa944654fcf4b2c15ULL,51},{0xa95b3d97d765795bULL,76},{0xa963c9adcda55dd2ULL,105},{0xa9b058aef60d0da4ULL,91},
+	{0xaa0f3b6326104bfbULL,55},{0xaa13b25c14a35f1bULL,80},{0xaa445ffbe13651efULL,104},{0xaa58e15e0272bec3ULL,88},{0xaa5db8af890e0116ULL,55},{0xaaa3d80191044628ULL,103},
+	{0xaaa54834a16b5278ULL,102},{0xaae08c5d12213424ULL,29},{0xab59042095a57020ULL,79},{0xab59b7fcc098b477ULL,40},{0xab5f55cb4cb0d0ebULL,69},{0xab935806043addacULL,101},
+	{0xabc276202d58d363ULL,43},{0xac48552aa0d8f485ULL,76},{0xac6787108a5b3c45ULL,50},{0xac69a4897fedbec8ULL,55},{0xac97bd4ed4121dddULL,112},{0xacdeba71fec64e9eULL,76},
+	{0xad0a5646086ae45bULL,91},{0xad15d4aba87077f3ULL,52},{0xad4a6b51e8431eaeULL,88},{0xad5f328582acc12cULL,91},{0xad61a2800b76f866ULL,100},{0xad6a1d03f08e9168ULL,55},
+	{0xad72c6d6fcd650d8ULL,102},{0xad746c2aa4c4d36aULL,87},{0xadae9ae5593be0a5ULL,52},{0xadb7447f59772dfcULL,64},{0xadc09ed2de7765c2ULL,43},{0xadc31c7f53411a75ULL,76},
+	{0xadc96c843c761922ULL,41},{0xadf27111891741bdULL,90},{0xadfd09d2b1dba685ULL,91},{0xae9e87f85bedcdd5ULL,88},{0xae9f1c4d7a7a227bULL,81},{0xaec3421b0b60a25aULL,88},
+	{0xaec6981c0a6e634aULL,89},{0xaf05e67b057396aaULL,79},{0xaf2328c6781bf065ULL,39},{0xaf2a9eaeb4f8489dULL,92},{0xaf548bf5b361ff4dULL,103},{0xaf67b1965240a18bULL,93},
+	{0xafe287eb42bc9bf5ULL,79},{0xb00cb5f3a571c53bULL,105},{0xb05a82d945893704ULL,49},{0xb0e8df10495cfd5fULL,74},{0xb13905bbde2550d5ULL,103},{0xb156f73a2df36455ULL,89},
+	{0xb1f769cae19f0076ULL,88},{0xb205a69354c08358ULL,43},{0xb20685ff5b5ddca5ULL,103},{0xb25107428d70d33aULL,67},{0xb29580a424c5a2f7ULL,91},{0xb2a0af2256e7f2b3ULL,55},
+	{0xb2afee280b47b49dULL,75},{0xb2d68d1805a20aeaULL,91},{0xb35e1a5ddae0efcaULL,79},{0xb38d4a7ab578a593ULL,55},{0xb38ff72e60937072ULL,42},{0xb3d5d512cdcb7376ULL,88},
+	{0xb3f482b86a15e67bULL,63},{0xb408faa31f6fa1bfULL,64},{0xb42731aa9af04c61ULL,63},{0xb431752d7ef9d3a6ULL,31},{0xb467dd208f60bcf9ULL,88},{0xb480d08223fd6859ULL,112},
+	{0xb4aabfa5780cc33dULL,102},{0xb4c8e55b3accb522ULL,86},{0xb4f75c42b4b39b82ULL,51},{0xb5199ac0615748b7ULL,88},{0xb58d0ac8dccd8954ULL,52},{0xb5ea7e2f873e6e80ULL,53},
+	{0xb61342385cb8fbd9ULL,62},{0xb621253ea7a74c07ULL,114},{0xb63de0f30e0d90a4ULL,88},{0xb64c549810cf688cULL,90},{0xb67d38e4e39ac5aeULL,105},{0xb68a021ac281dbc2ULL,53},
+	{0xb6c1f22e67927307ULL,88},{0xb732a9e4abee143eULL,88},{0xb76401e95a777b61ULL,57},{0xb770fcd5a2bf4417ULL,116},{0xb7b2282454c1f592ULL,93},{0xb85a47422f0189fbULL,40},
+	{0xb8d40064a0e7f492ULL,87},{0xb8da6a748584f1a9ULL,88},{0xb9041ebbc63d7c5eULL,104},{0xb91a86c8d0332446ULL,89},{0xb91ebb16882db55bULL,68},{0xb92b113159482debULL,54},
+	{0xb99bbacfaf317721ULL,89},{0xb9bdfe6a075697f0ULL,51},{0xb9e491fbf75ac88aULL,79},{0xba614aeae5bb58f9ULL,40},{0xba9b2cca8419fc3aULL,90},{0xbabc731edfb08225ULL,63},
+	{0xbadfdcfeb516ec8dULL,79},{0xbaf14915aa664e43ULL,64},{0xbb364a8e6bdc3a99ULL,99},{0xbc27215436dbf57bULL,64},{0xbc38798c2ef5a035ULL,54},{0xbc91879f23923184ULL,40},
+	{0xbc98a53e8a4e88abULL,29},{0xbcb9c4bb82ff1523ULL,116},{0xbcc038e948e078eaULL,86},{0xbcda02cf3b7581f8ULL,52},{0xbcf63a0502516e65ULL,53},{0xbd17a153a3e56effULL,55},
+	{0xbd17f4c11d627394ULL,52},{0xbd8d50cf16a65471ULL,27},{0xbdbfc5b6a2fb6141ULL,92},{0xbde42bfa169f666bULL,103},{0xbdf7412c738ae624ULL,102},{0xbe5f4c8077634d05ULL,94},
+	{0xbe6373c9104805d7ULL,40},{0xbe74c8dcc37f9d1bULL,113},{0xbe785b649f53051dULL,53},{0xbe976ef651f566efULL,92},{0xbef73048992cc2a2ULL,38},{0xbf07c4df5451248dULL,102},
+	{0xbf3673111d0a18cbULL,52},{0xbf925b56f685f61cULL,55},{0xbff6dc00af05f01eULL,63},{0xc00642ce874f3871ULL,74},{0xc0d990e513b2b052ULL,90},{0xc0fd78a172e4dac5ULL,67},
+	{0xc1102b0ca13b3864ULL,92},{0xc113b83ef667738dULL,53},{0xc125f026a71fc498ULL,31},{0xc1709b80a2e813feULL,91},{0xc17950d5adf079e8ULL,69},{0xc2299677de67ddafULL,102},
+	{0xc238ea910a03b8e2ULL,63},{0xc23c636619b7e9adULL,52},{0xc2817579a5087822ULL,88},{0xc2869c8c08cd9c24ULL,92},{0xc28a6f78e86a8d15ULL,91},{0xc29bc63f10d97d50ULL,76},
+	{0xc2de8a6318db9ec2ULL,55},{0xc3002d3eb0aa38a1ULL,57},{0xc36636960313d3b5ULL,80},{0xc3c04b99ec47ee20ULL,43},{0xc3e12a3c843fc29aULL,104},{0xc401bb87ec4b9e7bULL,51},
+	{0xc439add6f3b640cdULL,79},{0xc441626a93a8d188ULL,40},{0xc497fbda69183529ULL,52},{0xc4ef73f31f9a8f33ULL,91},{0xc52c4e392f6f2ac2ULL,89},{0xc53086ec2a6e875dULL,42},
+	{0xc549c0b71e3110f9ULL,55},{0xc54bf37a20e81154ULL,79},{0xc567e4b6c0d86a13ULL,53},{0xc5abaebe2edb18dfULL,79},{0xc5c9b913b295421dULL,90},{0xc5f982af4ffe318cULL,116},
+	{0xc601643e3cdf9e46ULL,88},{0xc662b3ae31db48eaULL,101},{0xc6ad54962b41fcd0ULL,30},{0xc722e67d457f3366ULL,89},{0xc7422d349d5364f6ULL,76},{0xc74aaaeff15b4206ULL,39},
+	{0xc74f52793d896e41ULL,52},{0xc75092e6dfe79ab8ULL,80},{0xc7558fb68ac6f068ULL,63},{0xc76f838e57639bbcULL,62},{0xc7ac36b026d63365ULL,114},{0xc8044fb1ef75ac04ULL,76},
+	{0xc82b68615c17dfadULL,115},{0xc83040f496808b7eULL,63},{0xc8ca50f8b226cad8ULL,104},{0xc934fe41e147448fULL,61},{0xc9ad5a5e3da6f57eULL,69},{0xc9ebe105e447742aULL,79},
+	{0xca5a5e33131007a9ULL,76},{0xca92df10ed40d41dULL,125},{0xca92e80e310b11faULL,88},{0xcaa5a232be16b50dULL,101},{0xcad2d65ee05a9c8bULL,105},{0xcb13a54bfe634e51ULL,92},
+	{0xcb6b6b61fe0fe101ULL,52},{0xcb96f3d36dbef2b7ULL,55},{0xcbcc5d581224867fULL,114},{0xcbe49f3b9067a468ULL,39},{0xcbef18468b25fbddULL,69},{0xcbf303496ec6f906ULL,81},
+	{0xcc1746e00e30abbcULL,68},{0xcc53798dc2fb7794ULL,79},{0xcc643a24941722caULL,103},{0xcc6c270edecae750ULL,52},{0xcc775e7263b78a74ULL,103},{0xccde3b28af46afd6ULL,41},
+	{0xccf819c6acd350a5ULL,42},{0xcd939fd97908b827ULL,29},{0xcd956bee2e85e0f4ULL,64},{0xcdaf1b88b3dac2d0ULL,102},{0xcdb0428f88bd394eULL,64},{0xcdb4fd3a633af5ecULL,87},
+	{0xcdb824de8f38b392ULL,28},{0xcdb82f0804ac3c86ULL,104},{0xcddf4c1b2ba36416ULL,67},{0xcdf5aadc561e5e1fULL,104},{0xce7d660bca454364ULL,53},{0xce931dab3a4ed37bULL,99},
+	{0xcf081c3b5169c2a1ULL,64},{0xcf2d1dc9de475dc9ULL,101},{0xcf303fda74f0deddULL,76},{0xcfb134c46ca0b9a1ULL,126},{0xcfb1aca76ecba56bULL,64},{0xcfb68b8a3107eedeULL,91},
+	{0xcfd46f9148cc4df7ULL,90},{0xd00d97552bbb01b4ULL,90},{0xd03c2005f5aeec9bULL,117},{0xd04f419ff4f77119ULL,89},{0xd0a04ecbdfe281bbULL,76},{0xd11ef903ec15455aULL,67},
+	{0xd161c97ba51c5b58ULL,51},{0xd1671384e864c16bULL,55},{0xd182fbac1e0e70fbULL,52},{0xd1a6fa1d57b521b7ULL,40},{0xd1c822166621afb5ULL,76},{0xd1f24afe18137430ULL,53},
+	{0xd20a50f74ae32fa2ULL,55},{0xd2114b3d8e8ed648ULL,54},{0xd21e8b3297c2138dULL,64},{0xd22696bf0446e608ULL,55},{0xd275ee9bc38b42bfULL,115},{0xd28be365f8b33c81ULL,79},
+	{0xd2f2dcead8588f6aULL,76},{0xd3254c7475f2bd3cULL,92},{0xd3483906b60d439aULL,26},{0xd35bf0334a225f69ULL,114},{0xd3d5725f8fd117a2ULL,101},{0xd3e5e75e7d904b92ULL,44},
+	{0xd44316d6b78e8e62ULL,54},{0xd4ee49462da2a586ULL,68},{0xd553ae1dfdd75440ULL,91},{0xd5baa81835c1a9c5ULL,127},{0xd5c29db2079a49eeULL,81},{0xd5dfef6e801cfc33ULL,75},
+	{0xd63c5963bbef3103ULL,75},{0xd64fa1ac1611af37ULL,55},{0xd677a51a14b2af9dULL,114},{0xd730ce7384e1effcULL,76},{0xd7847f07f7a0c0d6ULL,88},{0xd78aa25afaa42118ULL,103},
+	{0xd87f4e1b6203306eULL,87},{0xd896b52e2b4afc88ULL,53},{0xd8b0cfdee9c25ddeULL,55},{0xd8ef15a68955e0a0ULL,64},{0xd954f82129ac16feULL,62},{0xd97d3486974578c5ULL,53},
+	{0xd998f33635b2b5acULL,40},{0xd9b04ec8d2d67c0dULL,75},{0xd9ceb0744f6250adULL,68},{0xda255c20c5ae31e9ULL,42},{0xdabb3fe8cd1084a2ULL,55},{0xdaee5b2b47d6a1d5ULL,79},
+	{0xdb68667dbd5306b6ULL,55},{0xdb6fd3df3bbc2e67ULL,91},{0xdba6fc646a90b487ULL,52},{0xdbd56cc1ba736647ULL,54},{0xdc2231a8c140bd55ULL,52},{0xdc26f98aa01368c8ULL,64},
+	{0xdc3addeb0e286a84ULL,64},{0xdc41874a9f7d3ce3ULL,87},{0xdc74f9b2dafc5c37ULL,55},{0xdcab3983e6c0133fULL,67},{0xdcb9b55337cb0f41ULL,44},{0xdcc3c05ab66c8b55ULL,80},
+	{0xdce4fb05f76a6211ULL,44},{0xdd3798f0e325c215ULL,62},{0xdd6c26a615bebdb0ULL,87},{0xdd7098001fb14c8dULL,70},{0xdd73e1bd613bd801ULL,40},{0xddd9e66804318a1bULL,68},
+	{0xddff78f25cc89662ULL,114},{0xde01310033776d5dULL,90},{0xde0eda458f04a018ULL,103},{0xde25d6b1998fdaefULL,41},{0xde577fb8006999c9ULL,88},{0xdee4d0edc0e3fe1bULL,88},
+	{0xdef73e3c1ba266a6ULL,63},{0xdf01758f56ea3e3fULL,52},{0xdf0f1b54a351bbb6ULL,87},{0xdf3f9c48401d38cfULL,67},{0xdf61db546ba723d3ULL,103},{0xdf891fde349e5a94ULL,75},
+	{0xdfbed4775148c1abULL,41},{0xdfc01c93637b4ccdULL,90},{0xdfed176d1d6524a2ULL,101},{0xdfef425185b27677ULL,67},{0xdffd68378e13b417ULL,53},{0xe01132fe422de350ULL,88},
+	{0xe07170286456b19aULL,88},{0xe07806b90613e3feULL,76},{0xe08721e9d284158bULL,56},{0xe087f4f7a65ac4daULL,42},{0xe0eb6b082982aeb8ULL,103},{0xe14ee4ca5437a739ULL,88},
+	{0xe150f3d6f3802704ULL,38},{0xe1648f34f0f003caULL,54},{0xe189469dfd489daeULL,92},{0xe19b1f107f0f0dd6ULL,75},{0xe1cd8dbb940742deULL,74},{0xe1db888d373ba31eULL,40},
+	{0xe1e119bd36a3fc93ULL,41},{0xe1ea86df240c748bULL,102},{0xe23cfc742ca140a0ULL,91},{0xe255005eee445e56ULL,81},{0xe29090ad4a7ce144ULL,62},{0xe2b81e13304bd956ULL,53},
+	{0xe2be0599f8512bc7ULL,117},{0xe2e3ba0dd6fe4cfcULL,53},{0xe313181aa4bfa0ceULL,29},{0xe3152cebcb286fa1ULL,79},{0xe33842331a0ce164ULL,44},{0xe35b750860f32789ULL,41},
+	{0xe400636ed39153d3ULL,117},{0xe4402641d84de3ceULL,38},{0xe448e6320f430dd4ULL,67},{0xe44ca704c385d18cULL,53},{0xe4a5625e26da9b9bULL,92},{0xe4e9911d9094e893ULL,55},
+	{0xe5402706af8064a6ULL,104},{0xe54308ce1a6b4fabULL,39},{0xe55a20560b6308f7ULL,127},{0xe56b483a74388ef9ULL,53},{0xe5b591c976cdb423ULL,68},{0xe5e78624fb9e04f3ULL,40},
+	{0xe6608c1de73a5356ULL,40},{0xe6d2e44f4460b4b7ULL,68},{0xe6f22e7e4883fb6cULL,99},{0xe738b6c8555d83f3ULL,113},{0xe74b3afbda54ca4cULL,55},{0xe74e83849a2bb6feULL,91},
+	{0xe87cc3f476ed076dULL,52},{0xe88906a8a9465258ULL,41},{0xe8c8c7b668a799ceULL,69},{0xe9391cb6aac56e22ULL,54},{0xe98849c4b222874cULL,27},{0xe9b6c620194820b7ULL,79},
+	{0xe9bbfd98503b5900ULL,55},{0xe9c7fdced4fcc4e6ULL,88},{0xe9ec2183dfeda4f4ULL,54},{0xea0f58581dffb212ULL,52},{0xea30defa6d6a7c3dULL,64},{0xea39ba020fd84895ULL,64},
+	{0xea5d5860671086edULL,52},{0xea8b90b49c21eb6bULL,54},{0xeacd413b937ffe7aULL,55},{0xeb4d506a6493d0afULL,102},{0xeb52e47a97cd36c2ULL,63},{0xeb9af30c93801402ULL,64},
+	{0xeb9d4de14f166c54ULL,93},{0xec0cda7f293601b6ULL,52},{0xecfedda7fc084042ULL,88},{0xedb9fef5a30ee439ULL,91},{0xee258e6b2ac2874fULL,64},{0xee2a023815de95d0ULL,93},
+	{0xee589c52ac810c46ULL,29},{0xee792a68933b6c53ULL,90},{0xeed2131b98467a4eULL,39},{0xef1b01bac7ae9477ULL,44},{0xef22a91012a33bebULL,81},{0xef4d54120dbc25beULL,90},
+	{0xef8cc519849ea7dbULL,76},{0xeffd016e291f87daULL,56},{0xf076d72bef5c483fULL,90},{0xf097c7fcb0af592aULL,67},{0xf0f3cdffdc5cde09ULL,52},{0xf0f727f2817d4cbaULL,50},
+	{0xf1308a3041f48aefULL,42},{0xf13c958f074c8fecULL,92},{0xf13f06bd5010c405ULL,40},{0xf1728a5ff43cf551ULL,89},{0xf18eeb70f2338cfaULL,55},{0xf1e84aae3aa3916eULL,88},
+	{0xf1f3517ae17b73b5ULL,67},{0xf1f354711fe762a2ULL,56},{0xf23c4a658bcbcdceULL,58},{0xf25269e971a6cc93ULL,43},{0xf2743a30b36ff218ULL,52},{0xf2ee4c146016d96aULL,67},
+	{0xf318abca6d7250e1ULL,56},{0xf327dbfbd9fb375cULL,53},{0xf3331962ec695663ULL,80},{0xf35fcc48828141f3ULL,80},{0xf366776150c1aa24ULL,56},{0xf36fbd615590bd7fULL,41},
+	{0xf3f373154f7ea541ULL,63},{0xf40d2b7358237c92ULL,81},{0xf48a6c2fbd6d9182ULL,42},{0xf5470795bd74008bULL,81},{0xf694668cb09baa33ULL,67},{0xf69d1603fdb47e5bULL,91},
+	{0xf74112edaed97738ULL,92},{0xf75e7c403af42294ULL,54},{0xf804f44cfe0007b2ULL,116},{0xf809935019d6980cULL,103},{0xf8180902537d6d67ULL,68},{0xf845f21f505ba48bULL,67},
+	{0xf8a8370e295b8453ULL,64},{0xf8d5a34cb00d025dULL,103},{0xf9248592e860f7d7ULL,63},{0xf9e0d07d986f9333ULL,53},{0xfa1f822160fc4d6dULL,54},{0xfa2a59de031cf6faULL,79},
+	{0xfa7584f6053678b8ULL,103},{0xfa7be1f478d80815ULL,51},{0xfabb6f4398326e29ULL,90},{0xfb0cc439bfa3e323ULL,55},{0xfb1d8c1af7009088ULL,29},{0xfb297e73f455c762ULL,51},
+	{0xfb2f100b314d74aeULL,90},{0xfbe3c175b0335e60ULL,116},{0xfbe4b9778e282a40ULL,99},{0xfc039e45c8da0520ULL,90},{0xfc2c749072bfd742ULL,51},{0xfc5873c3929c7615ULL,88},
+	{0xfc5c9fff73d8d26cULL,103},{0xfc605750b42d43ecULL,68},{0xfc809912bd7b382fULL,81},{0xfc97643c7eb9d9c5ULL,30},{0xfcc7df94ce47d2fbULL,88},{0xfd22862be379dbdfULL,85},
+	{0xfd6760a12e5f34fbULL,127},{0xfd92bbc6b5f8bc55ULL,90},{0xfda8ee51311b2fd9ULL,76},{0xfdaca034ee6fc8a1ULL,100},{0xfdada3e38a8286ccULL,38},{0xfdefaef33c01a859ULL,26},
+	{0xfdf15eeba47bb18eULL,92},{0xfe25dd4c1bdcfbabULL,79},{0xfe37c48057d7643fULL,112},{0xfe43c6c6a0caefefULL,52},{0xfe6182c50d33a41bULL,16},{0xfecbac97c2be8b44ULL,75},
+	{0xfed8d2759631d9f5ULL,76},{0xff6ce053603fb0eeULL,114},{0xffa2a283d3c008f7ULL,30},{0xffb729fd87d2b8dbULL,52},{0xffe4c3c5c0208defULL,62}
+};
